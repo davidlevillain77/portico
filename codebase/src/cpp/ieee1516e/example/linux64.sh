@@ -37,7 +37,7 @@ fi
 if [ $1 = "compile" ]
 then
 	echo "compiling example federate"
-	g++ -O1 -fPIC -I$RTI_HOME/include/ieee1516e \
+	g++ -std=c++14 -O1 -fPIC -I$RTI_HOME/include/ieee1516e \
 	    -DRTI_USES_STD_FSTREAM \
 	    main.cpp ExampleCPPFederate.cpp ExampleFedAmb.cpp -o example-federate \
 	    -L$RTI_HOME/lib/gcc11 -lrti1516e64 -lfedtime1516e64 \
