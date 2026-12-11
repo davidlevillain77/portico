@@ -52,15 +52,18 @@ if errorlevel 1 (
 )
 
 rem --- 5. Start the RTI -------------------------------------------------------
-set "RTIEXEC="
-for /d %%D in ("dist\portico-*") do if exist "%%D\bin\rtiexec.bat" set "RTIEXEC=%%D\bin\rtiexec.bat"
-if not defined RTIEXEC (
+rem The RTI is started from inside its own directory, so that it picks up the
+rem RTI.rid that sits there and writes its logs there.
+set "RTIDIR="
+for /d %%D in ("dist\portico-*") do if exist "%%D\bin\rtiexec.bat" set "RTIDIR=%%D"
+if not defined RTIDIR (
 	echo [ERROR] Could not find dist\portico-*\bin\rtiexec.bat after the build.
 	goto failed
 )
+cd /d "%RTIDIR%"
 echo.
-echo === Starting the RTI (%RTIEXEC%) ===
-call "%RTIEXEC%" %*
+echo === Starting the RTI from %CD% ===
+call bin\rtiexec.bat %*
 endlocal
 exit /b %errorlevel%
 
