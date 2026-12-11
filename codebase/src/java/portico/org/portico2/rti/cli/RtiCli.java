@@ -79,6 +79,13 @@ public class RtiCli implements Runnable
 		while( Thread.interrupted() == false )
 		{
 			String commandline = console.readLine( getCommandPrompt() );
+			if( commandline == null )
+			{
+				// No console input is available (started as a service, input redirected or
+				// closed). Leave the RTI running and just stop reading commands.
+				break;
+			}
+
 			try
 			{
 				process( commandline );

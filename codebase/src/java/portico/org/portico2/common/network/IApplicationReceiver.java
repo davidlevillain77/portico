@@ -107,5 +107,16 @@ public interface IApplicationReceiver
 	 * @throws JException If there is a problem sending the message
 	 */
 	public void receiveDataMessage( PorticoMessage message ) throws JException;
+
+	/**
+	 * One of the remote endpoints served by the connection (such as a single TCP client) has
+	 * disconnected. Does nothing by default.
+	 * 
+	 * @param endpoint The transport specific object identifying the endpoint. This is the same
+	 *                 object that is given as the origin of requests received from it.
+	 */
+	public default void endpointDisconnected( Object endpoint )
+	{
+	}
 	
 }

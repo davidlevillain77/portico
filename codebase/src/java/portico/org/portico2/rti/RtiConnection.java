@@ -155,6 +155,12 @@ public class RtiConnection implements IApplicationReceiver
 	}
 	
 	@Override
+	public void endpointDisconnected( Object endpoint )
+	{
+		rti.getInbox().endpointDisconnected( endpoint );
+	}
+
+	@Override
 	public final boolean isReceivable( Header header )
 	{
 		return true;

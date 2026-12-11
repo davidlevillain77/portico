@@ -14,6 +14,8 @@
  */
 package org.portico2.rti;
 
+import org.portico.lrc.compat.JResignAction;
+import java.util.ArrayList;
 import org.apache.logging.log4j.Logger;
 import org.portico.impl.HLAVersion;
 import org.portico.lrc.compat.JFederateNameAlreadyInUse;
@@ -89,7 +91,12 @@ public class RtiInbox
 					if( sourceFederate == PorticoConstants.RTI_HANDLE || 
 						targetFederation.containsFederate(sourceFederate) )
 					{
-						targetFederation.getIncomingSink().process( context );
+						// federation state is not thread safe and requests arrive on one
+						// thread per client, so only let one in at a time
+						synchronized( targetFederation )
+						{
+							targetFederation.getIncomingSink().process( context );
+						}
 					}
 					else
 					{
@@ -255,10 +262,19 @@ public class RtiInbox
 			request.setConnection( connection ); // we need the connection when joining
     		
     		// Hand the message off to the federation's incoming sink
-    		federation.getIncomingSink().process( context );
+    		synchronized( federation )
+    		{
+    			federation.getIncomingSink().process( context );
+    		}
     		
     		if( context.isSuccessResponse() )
     		{
+    			// remember which endpoint the federate lives behind so that we can
+    			// clean up after it should that endpoint disappear
+    			Federate federate = federation.getFederate( request.getFederateName() );
+    			if( federate != null )
+    				federate.setEndpoint( context.getOrigin() );
+
     			logger.info( "Federate [%s] joined federation via connection %s (type:%s)",
     			             request.getFederateName(),
     			             connection.getName(),
@@ -280,12 +296,65 @@ public class RtiInbox
 			Federation federation = getFederation( request.getFederationName() );
     		
     		// Hand the message off to the federation's incoming sink
-    		federation.getIncomingSink().process( context );
+    		synchronized( federation )
+    		{
+    			federation.getIncomingSink().process( context );
+    		}
 		}
 		catch( Exception e )
 		{
 			// Set an error on the context
 			context.error( e );
+		}
+	}
+
+	/**
+	 * A remote endpoint (such as a TCP client) has disconnected. Any federate that joined
+	 * through it and has not resigned can no longer take part, so resign it on its behalf:
+	 * its objects are deleted, its attributes released and the rest of the federation is
+	 * told, so that nobody is left waiting on it for time advances or sync points.
+	 */
+	public void endpointDisconnected( Object endpoint )
+	{
+		if( endpoint == null )
+			return;
+
+		for( Federation federation : new ArrayList<>(federationManager.getActiveFederations()) )
+		{
+			synchronized( federation )
+			{
+				for( Federate federate : new ArrayList<>(federation.getFederates()) )
+				{
+					if( federate.getEndpoint() != endpoint )
+						continue;
+
+					logger.warn( "Connection to federate [%s] in federation [%s] was lost; resigning it",
+					             federate.getFederateName(),
+					             federation.getFederationName() );
+
+					ResignFederation resign =
+						new ResignFederation( JResignAction.DELETE_OBJECTS_AND_RELEASE_ATTRIBUTES,
+						                      federate.getFederateName(),
+						                      federate.getFederateType(),
+						                      federation.getFederationName() );
+					resign.setFederateLost( true );
+					resign.setSourceFederate( federate.getFederateHandle() );
+					resign.setTargetFederation( federation.getFederationHandle() );
+					try
+					{
+						MessageContext context = new MessageContext( resign );
+						federation.getIncomingSink().process( context );
+						if( context.isErrorResponse() )
+							logger.warn( "Could not resign lost federate [%s]: %s",
+							             federate.getFederateName(),
+							             context.getErrorResponseException().getMessage() );
+					}
+					catch( Exception e )
+					{
+						logger.warn( "Could not resign lost federate ["+federate.getFederateName()+"]", e );
+					}
+				}
+			}
 		}
 	}
 

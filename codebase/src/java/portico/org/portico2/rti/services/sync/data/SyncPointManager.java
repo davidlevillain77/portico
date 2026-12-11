@@ -14,6 +14,8 @@
  */
 package org.portico2.rti.services.sync.data;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
 import java.util.Collection;
@@ -137,8 +139,12 @@ public class SyncPointManager implements SaveRestoreTarget
 		
 		// Check that every federate in the federation has achieved the point
 		// If they haven't, don't change it
-		for( int federateHandle : federation.getFederateHandles() )
+		for( int federateHandle : federateHandles )
 		{
+			// federates that are no longer around can't hold the point up
+			if( federation.containsFederate(federateHandle) == false )
+				continue;
+
 			if( point.hasFederateAchieved(federateHandle) == false )
 				return;
 		}
@@ -155,6 +161,28 @@ public class SyncPointManager implements SaveRestoreTarget
 	 * @return <code>true</code> if the point is achieved, <code>false</code> otherwise
 	 * @throws JSynchronizationLabelNotAnnounced If the label is no known
 	 */
+	/**
+	 * A federate has left the federation. It can no longer hold any outstanding point up, so
+	 * each of them is reassessed.
+	 * 
+	 * @return The points that have become synchronized as a result of the federate leaving
+	 */
+	public synchronized List<SyncPoint> federateResigned( int federateHandle )
+	{
+		List<SyncPoint> completed = new ArrayList<>();
+		for( SyncPoint point : syncPoints.values() )
+		{
+			if( point.isSynchronized() )
+				continue;
+
+			updatePointStatus( point );
+			if( point.isSynchronized() )
+				completed.add( point );
+		}
+
+		return completed;
+	}
+
 	public synchronized boolean isSynchronized( String label )
 		throws JSynchronizationLabelNotAnnounced
 	{

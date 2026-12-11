@@ -32,6 +32,7 @@ public class ResignFederation extends PorticoMessage
 	private String federateName;
 	private String federateType;
 	private String federationName;
+	private transient boolean federateLost; // RTI-internal: resign forced by a lost connection
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -66,6 +67,17 @@ public class ResignFederation extends PorticoMessage
 	public MessageType getType()
 	{
 		return MessageType.ResignFederation;
+	}
+
+	/** RTI-internal flag: this resign was generated because the federate's connection was lost */
+	public boolean isFederateLost()
+	{
+		return this.federateLost;
+	}
+
+	public void setFederateLost( boolean federateLost )
+	{
+		this.federateLost = federateLost;
 	}
 
 	public JResignAction getResignAction()

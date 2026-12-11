@@ -305,6 +305,22 @@ public class Connection
 		}
 	}
 	
+	/**
+	 * Called by a transport when one of the remote endpoints it serves (such as a single TCP
+	 * client) has gone away, so that the application can clean up anything tied to it.
+	 */
+	public void endpointDisconnected( Object endpoint )
+	{
+		try
+		{
+			appReceiver.endpointDisconnected( endpoint );
+		}
+		catch( Exception e )
+		{
+			logger.warn( "Problem while cleaning up after a disconnected endpoint: "+e.getMessage(), e );
+		}
+	}
+
 	private final void receiveControlRequest( Message message )
 	{
 		// turn the message into a PorticoMessage
@@ -316,6 +332,7 @@ public class Connection
 
 		// fire the message to the receiver to see what happens
 		MessageContext context = new MessageContext( request );
+		context.setOrigin( message.getOrigin() );
 		appReceiver.receiveControlRequest( context );
 		
 		// check to make sure we got a response

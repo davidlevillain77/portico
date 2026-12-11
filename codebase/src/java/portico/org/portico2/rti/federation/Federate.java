@@ -36,6 +36,7 @@ public class Federate
 	private String type;
 	private int federateHandle;
 	private RtiConnection federateConnection;
+	private Object endpoint;
 	private FederateMetrics metrics;
 	private List<FomModule> fomModules;
 
@@ -83,6 +84,20 @@ public class Federate
 	protected void setFederateHandle( int handle )
 	{
 		this.federateHandle = handle;
+	}
+
+	/**
+	 * @return The transport endpoint (such as a single TCP client link) that this federate joined
+	 *         through, or <code>null</code> if the transport doesn't identify one.
+	 */
+	public Object getEndpoint()
+	{
+		return this.endpoint;
+	}
+
+	public void setEndpoint( Object endpoint )
+	{
+		this.endpoint = endpoint;
 	}
 
 	public RtiConnection getConnection()

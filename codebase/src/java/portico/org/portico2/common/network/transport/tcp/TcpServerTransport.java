@@ -45,6 +45,7 @@ public class TcpServerTransport extends Transport
 	// Configuration Options
 	private InetSocketAddress socketAddress;
 	private String connectionInfo;
+	private Connection connection;
 	
 	// Runtime Components
 	private boolean isConnected;
@@ -87,6 +88,7 @@ public class TcpServerTransport extends Transport
 	protected void doConfigure( ProtocolConfiguration protocolConfiguration, Connection connection )
 		throws JConfigurationException
 	{
+		this.connection = connection;
 		this.configuration = (TcpConfiguration)protocolConfiguration;
 		
 		this.socketAddress = new InetSocketAddress( this.configuration.getAddress(),
@@ -214,8 +216,12 @@ public class TcpServerTransport extends Transport
 	
 	public void removeClient( TcpClientProxy proxy )
 	{
-		this.clients.remove( proxy );
+		boolean removed = this.clients.remove( proxy );
 		logger.debug( "Disconnected TCP client: "+proxy );
+		
+		// let the application clean up anything that was tied to this client
+		if( removed && this.connection != null )
+			this.connection.endpointDisconnected( proxy );
 	}
 	
 	protected Logger getLogger()

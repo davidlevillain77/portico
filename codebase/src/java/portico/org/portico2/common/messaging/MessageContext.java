@@ -40,6 +40,7 @@ public class MessageContext implements Externalizable
 	//----------------------------------------------------------
 	private PorticoMessage  request;
 	private ResponseMessage response;
+	private transient Object origin; // local endpoint the request arrived through (never sent)
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -232,6 +233,20 @@ public class MessageContext implements Externalizable
 	////////////////////////////////////////////////////////////
 	////////////////////// Helper Methods //////////////////////
 	////////////////////////////////////////////////////////////
+	/**
+	 * @return The local endpoint (such as a TCP client link) that the request arrived through,
+	 *         or <code>null</code> if that is not known. This is local-only information.
+	 */
+	public Object getOrigin()
+	{
+		return this.origin;
+	}
+
+	public void setOrigin( Object origin )
+	{
+		this.origin = origin;
+	}
+
 	/**
 	 * Returns a copy of this context that uses the original request object, but not the response.
 	 * If you intend to change the request message AFTER you have made a copy, be aware that it
