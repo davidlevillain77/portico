@@ -40,6 +40,12 @@ public class ReserveObjectNameResult extends PorticoMessage implements Externali
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
 	//----------------------------------------------------------
+	/** Required so that the message can be rebuilt when it is received over the network */
+	public ReserveObjectNameResult()
+	{
+		super();
+	}
+
 	public ReserveObjectNameResult( String objectName, boolean successful )
 	{
 		super();
