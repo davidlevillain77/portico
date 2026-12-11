@@ -57,9 +57,9 @@ rem --- 5. Start the RTI -------------------------------------------------------
 rem The RTI is started from inside its own directory, so that it picks up the
 rem RTI.rid that sits there and writes its logs there.
 set "RTIDIR="
-for /d %%D in ("dist\portico-*") do if exist "%%D\bin\rtiexec.bat" set "RTIDIR=%%D"
+for /d %%D in ("dist\hla-hub-*") do if exist "%%D\bin\rtiexec.bat" set "RTIDIR=%%D"
 if not defined RTIDIR (
-	echo [ERROR] Could not find dist\portico-*\bin\rtiexec.bat after the build.
+	echo [ERROR] Could not find dist\hla-hub-*\bin\rtiexec.bat after the build.
 	goto failed
 )
 cd /d "%RTIDIR%"

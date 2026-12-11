@@ -16,7 +16,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-                                Preformatted, KeepTogether, PageBreak)
+                                Preformatted, KeepTogether, PageBreak, Image)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else \
@@ -30,10 +30,10 @@ pdfmetrics.registerFontFamily("Sans", normal="Sans", bold="Sans-Bold")
 
 INK = colors.HexColor("#1f2933")
 MUTED = colors.HexColor("#52606d")
-ACCENT = colors.HexColor("#0b5cab")
+ACCENT = colors.HexColor("#0062b1")
 RULE = colors.HexColor("#d5dbe1")
 CODEBG = colors.HexColor("#f3f5f7")
-NOTEBG = colors.HexColor("#eef4fb")
+NOTEBG = colors.HexColor("#e9f2fa")
 
 body = ParagraphStyle("body", fontName="Sans", fontSize=9.5, leading=14, textColor=INK,
                       spaceAfter=6, alignment=TA_LEFT)
@@ -103,10 +103,12 @@ def M(s):  # inline monospace
 
 # ------------------------------------------------------------------ title
 story.append(Spacer(1, 6))
-story.append(Paragraph("Portico RTI", title))
+story.append(Image(os.path.join(HERE, "..", "..", "branding", "HLA_Hub_logo_couleur.png"),
+                   width=62 * mm, height=62 * mm * 207 / 785, hAlign="LEFT"))
+story.append(Spacer(1, 8))
 story.append(Paragraph("Guide de démarrage : lancer le RTI et y connecter un fédéré", subtitle))
-P("Portico est une infrastructure d'exécution HLA (RTI) conforme à IEEE 1516-2010 "
-  "(« HLA Evolved ») et HLA 1.3. Ce paquet contient le RTI central, les bibliothèques "
+P("HLA Hub est une infrastructure d'exécution HLA (RTI) conforme à IEEE 1516-2010 "
+  "(« HLA Evolved ») et HLA 1.3, bâtie sur le RTI open source Portico. Ce paquet contient le RTI central, les bibliothèques "
   "à lier à vos fédérés (Java et C++) et un environnement Java embarqué : "
   "aucune installation de Java n'est nécessaire.")
 P("Le principe : <b>un seul RTI central</b> tourne sur une machine du réseau, et "
@@ -117,7 +119,7 @@ TABLE([
     ["Élément", "Rôle"],
     [M("bin/"), "Scripts de lancement du RTI (" + M("rtiexec.bat") + ", " + M("rtiexec.sh") +
                 "). Sous Windows, " + M("bin\\vc14_3\\") + " contient aussi les DLL C++."],
-    [M("lib/portico.jar"), "Le RTI et la bibliothèque Java des fédérés."],
+    [M("lib/portico.jar"), "Le RTI et la bibliothèque Java des fédérés (le fichier garde le nom du projet d'origine)."],
     [M("lib/vc14_3/") + " ou " + M("lib/gcc11/"),
      "Bibliothèques C++ à lier : Visual Studio 2022 (Windows) ou GCC 11 (Linux), 64 bits."],
     [M("include/"), "En-têtes C++ " + M("ieee1516e") + " et " + M("hla13") + "."],
@@ -129,7 +131,7 @@ TABLE([
 NOTE("Un paquet est propre à un système : les bibliothèques C++ et le Java embarqué d'un paquet "
      "Windows ne fonctionnent pas sous Linux, et inversement. Décompressez le paquet dans un "
      "dossier dont le chemin ne contient ni espace ni accent, par exemple " +
-     M("C:\\portico") + " ou " + M("/opt/portico") + ".")
+     M("C:\\hla-hub") + " ou " + M("/opt/hla-hub") + ".")
 
 H1("2. Lancer le RTI")
 P("Ouvrez un terminal <b>à la racine du paquet</b> (là où se trouve " + M("RTI.rid") +
@@ -169,7 +171,7 @@ P("Ouvrez " + M("http://localhost:52296") + " dans un navigateur (ou " +
   "elle permet aussi d'éjecter un fédéré bloqué ou de détruire une fédération vide.")
 
 H1("3. Configurer un fédéré")
-P("Un fédéré a besoin de trois choses : trouver le paquet Portico, charger ses bibliothèques, "
+P("Un fédéré a besoin de trois choses : trouver le paquet HLA Hub, charger ses bibliothèques, "
   "et connaître l'adresse du RTI.")
 NOTE("Le RTI et tous les fédérés doivent utiliser <b>la même version de ce paquet</b>. "
      "Si un fédéré tourne sur une autre machine que le RTI, copiez-y le même paquet.")
@@ -178,8 +180,8 @@ H2("3.1 Variable RTI_HOME")
 P("Définissez la variable d'environnement " + M("RTI_HOME") + " sur la racine du paquet. "
   "Elle est <b>obligatoire pour un fédéré C++</b> : c'est par elle qu'il trouve " +
   M("lib/portico.jar") + " et le Java embarqué.")
-CODE("set RTI_HOME=C:\\portico", "Windows")
-CODE("export RTI_HOME=/opt/portico", "Linux")
+CODE("set RTI_HOME=C:\\hla-hub", "Windows")
+CODE("export RTI_HOME=/opt/hla-hub", "Linux")
 
 H2("3.2 Fédéré C++ (API IEEE 1516e)")
 TABLE([
@@ -198,10 +200,10 @@ TABLE([
 ], [0.18, 0.41, 0.41])
 P("Les bibliothèques suffixées " + M("d") + " (" + M("librti1516e64d") +
   ") sont les versions de débogage : liez-les à un exécutable compilé en Debug.")
-CODE("set RTI_HOME=C:\\portico\n"
+CODE("set RTI_HOME=C:\\hla-hub\n"
      "set PATH=%RTI_HOME%\\bin\\vc14_3;%RTI_HOME%\\jre\\bin\\server;%PATH%\n"
      "MonFedere.exe", "Lancer un fédéré C++ sous Windows")
-CODE("export RTI_HOME=/opt/portico\n"
+CODE("export RTI_HOME=/opt/hla-hub\n"
      "export LD_LIBRARY_PATH=$RTI_HOME/lib/gcc11:$RTI_HOME/jre/lib/server\n"
      "./mon-federe", "Lancer un fédéré C++ sous Linux")
 P("Une application tierce bâtie sur l'API C++ standard (outil de simulation, passerelle...) se "
@@ -277,7 +279,7 @@ TABLE([
 ], [0.36, 0.64])
 
 H1("6. Licence")
-P("Portico est distribué sous licence CDDL 1.0 (Common Development and Distribution License). "
+P("HLA Hub est bâti sur Portico et distribué sous la même licence, la CDDL 1.0 (Common Development and Distribution License). "
   "Le texte complet est dans le fichier " + M("LICENSE.portico") + ", et " + M("SOURCE_CODE") +
   " indique où obtenir les sources.")
 
@@ -285,12 +287,12 @@ def footer(canvas, doc):
     canvas.saveState()
     canvas.setFont("Sans", 8)
     canvas.setFillColor(MUTED)
-    canvas.drawString(20 * mm, 11 * mm, "Portico RTI \u2013 Guide de démarrage")
+    canvas.drawString(20 * mm, 11 * mm, "HLA Hub \u2013 Guide de démarrage")
     canvas.drawRightString(A4[0] - 20 * mm, 11 * mm, "%d" % doc.page)
     canvas.restoreState()
 
 doc = SimpleDocTemplate(OUT, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                         topMargin=18 * mm, bottomMargin=20 * mm,
-                        title="Portico RTI - Guide de démarrage", author="Portico")
+                        title="HLA Hub - Guide de démarrage", author="iDSim")
 doc.build(story, onFirstPage=footer, onLaterPages=footer)
 print("wrote", os.path.normpath(OUT))

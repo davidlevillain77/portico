@@ -2,14 +2,14 @@
 rem ---------------------------------------------------------------------------
 rem  package.bat
 rem  Zips the distribution built by compile-run.bat (or "ant sandbox") into
-rem  dist\portico-<version>-win64.zip, ready to hand to a user. The user guide
+rem  dist\hla-hub-<version>-win64.zip, ready to hand to a user. The user guide
 rem  (Guide-de-demarrage.pdf) sits at the root of the archive.
 rem ---------------------------------------------------------------------------
 setlocal
 cd /d "%~dp0"
 
 set "NAME="
-for /d %%D in ("dist\portico-*") do if exist "%%D\bin\rtiexec.bat" set "NAME=%%~nxD"
+for /d %%D in ("dist\hla-hub-*") do if exist "%%D\bin\rtiexec.bat" set "NAME=%%~nxD"
 if not defined NAME (
 	echo [ERROR] No distribution found in dist\. Run compile-run.bat first.
 	exit /b 1
