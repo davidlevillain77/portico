@@ -164,11 +164,13 @@ public class MomFederate
 					byte[] value = encoder.apply( metadata );
 					attributes.put( attributeHandle, value );
 				}
-				else
+				else if( momLogger.isDebugEnabled() )
 				{
-					momLogger.warn( "No encoder for attribute " + 
-					                attributeHandle + 
-					                " [" + canonicalName + "]" );
+					// attributes inherited from the object root, or ones the RTI has no
+					// value for, are simply left out of the update
+					momLogger.debug( "No encoder for attribute " + 
+					                 attributeHandle + 
+					                 " [" + canonicalName + "]" );
 				}
 			}
 		}
@@ -201,7 +203,25 @@ public class MomFederate
 
 	private byte[] getFederateHost( ACMetadata metadata )
 	{
-		return notYetSupported( "HLAfederateHost" );
+		String host = "localhost";
+		Object endpoint = federate.getEndpoint();
+		if( endpoint instanceof org.portico2.common.network.transport.tcp.TcpClientProxy )
+		{
+			host = ((org.portico2.common.network.transport.tcp.TcpClientProxy)endpoint).getRemoteHost();
+		}
+		else
+		{
+			try
+			{
+				host = java.net.InetAddress.getLocalHost().getHostName();
+			}
+			catch( Exception e )
+			{
+				// stay with localhost
+			}
+		}
+
+		return MomEncodingHelpers.encode( metadata.getDatatype(), host );
 	}
 	
 	private byte[] getFomModuleDesignatorList( ACMetadata metadata )

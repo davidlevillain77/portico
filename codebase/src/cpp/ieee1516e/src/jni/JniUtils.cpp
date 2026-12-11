@@ -536,7 +536,10 @@ jdouble JniUtils::fromTime( const LogicalTime& time ) throw( InvalidLogicalTime 
 	{
 		// Some other implementation of the standard interface (the federate's own class, or
 		// one from another vendor's library). Go through what the interface itself offers.
-		return decodeForeignTime( time.implementationName(), time.encode(), time.toString() );
+		jdouble value = decodeForeignTime( time.implementationName(), time.encode(), time.toString() );
+		JniUtils::logger->debug( "Logical time of foreign type [%ls] read as %f",
+		                         time.implementationName().c_str(), value );
+		return value;
 	}
 }
 

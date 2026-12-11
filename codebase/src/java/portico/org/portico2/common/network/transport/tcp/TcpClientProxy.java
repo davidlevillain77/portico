@@ -75,6 +75,26 @@ public class TcpClientProxy implements ITcpChannelListener
 	//----------------------------------------------------------
 
 	public long getID() { return this.hostID; }
+
+	/**
+	 * @return The name of the machine at the other end: its address, or the name of this
+	 *         machine when the client is a local one.
+	 */
+	public String getRemoteHost()
+	{
+		try
+		{
+			java.net.InetAddress address = socket.getInetAddress();
+			if( address == null || address.isLoopbackAddress() )
+				return java.net.InetAddress.getLocalHost().getHostName();
+			else
+				return address.getHostAddress();
+		}
+		catch( Exception e )
+		{
+			return "localhost";
+		}
+	}
 	
 	/////////////////////////////////////////////////////////////////////////////////////
 	/// Lifecycle Methods  //////////////////////////////////////////////////////////////
