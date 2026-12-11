@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -257,7 +258,7 @@ public class ModelMerger
 			ObjectModel model = base.getModel();
 			
 			// insert attributes base extension into the base
-			for( ACMetadata attribute : extension.getDeclaredAttributes() )
+			for( ACMetadata attribute : sortedAttributes(extension) )
 			{
 				// Get the datatype of the attribute. This returns a datatype from the extension model
 				// so we then need to get the base model equivalent of it (which either exists already 
@@ -288,7 +289,7 @@ public class ModelMerger
 		//////////////////////////////////
 		// check to see if there are any types in the extension that can be inserted into the base
 		// take copy of the set to avoid concurrent modificiation exceptions if we extend the model
-		Set<OCMetadata> extensionChildren = new HashSet<OCMetadata>( extension.getChildTypes() );
+		List<OCMetadata> extensionChildren = sortedChildren( extension );
 		for( OCMetadata extensionChild : extensionChildren )
 		{
 			// if the child does not exist in the base model, insert it, otherwise we need to
@@ -331,7 +332,7 @@ public class ModelMerger
 		newClass.setParent( parent );
 		
 		// create new attributes for all those in the extension
-		for( ACMetadata attribute : extension.getDeclaredAttributes() )
+		for( ACMetadata attribute : sortedAttributes(extension) )
 		{
 			// Get the datatype of the attribute. This returns a datatype from the extension model
 			// so we then need to get the base model equivalent of it (which either exists already 
@@ -359,7 +360,7 @@ public class ModelMerger
 		model.addObjectClass( newClass );
 
 		// repeat this process for each of the grandchildren
-		for( OCMetadata extensionGrandchild : extension.getChildTypes() )
+		for( OCMetadata extensionGrandchild : sortedChildren(extension) )
 			insertObjectClass( newClass, extensionGrandchild );
 	}
 
@@ -405,7 +406,7 @@ public class ModelMerger
 			ObjectModel model = base.getModel();
 			
 			// insert attributes base extension into the base
-			for( PCMetadata parameter : extension.getDeclaredParameters() )
+			for( PCMetadata parameter : sortedParameters(extension) )
 			{
 				// Get the datatype of the parameter. This returns a datatype from the extension 
 				// model so we then need to get the base model equivalent of it (which either exists 
@@ -434,7 +435,7 @@ public class ModelMerger
 		//////////////////////////////////
 		// check to see if there are any types in the extension that can be inserted into the base
 		// take copy of the set to avoid concurrent modification exceptions if we extend the model
-		Set<ICMetadata> extensionChildren = new HashSet<ICMetadata>( extension.getChildTypes() );
+		List<ICMetadata> extensionChildren = sortedChildren( extension );
 		for( ICMetadata extensionChild : extensionChildren )
 		{
 			// if the child does not exist in the base model, insert it, otherwise we need to
@@ -477,7 +478,7 @@ public class ModelMerger
 		newClass.setParent( parent );
 
 		// create new parameters for all those in the extension
-		for( PCMetadata parameter : extension.getDeclaredParameters() )
+		for( PCMetadata parameter : sortedParameters(extension) )
 		{
 			// Get the datatype of the parameter. This returns a datatype from the extension 
 			// model so we then need to get the base model equivalent of it (which either exists 
@@ -502,7 +503,7 @@ public class ModelMerger
 		model.addInteractionClass( newClass );
 
 		// repeat this process for each of the grandchildren
-		for( ICMetadata extensionGrandchild : extension.getChildTypes() )
+		for( ICMetadata extensionGrandchild : sortedChildren(extension) )
 			insertInteractionClass( newClass, extensionGrandchild );
 	}
 
@@ -754,6 +755,41 @@ public class ModelMerger
 	{
 		return "(merging "+extension.getModel().getFileName()+" into "+
 		       base.getModel().getFileName()+" ["+Thread.currentThread().getName()+"])";
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////////
+	// Handles are generated as classes, attributes and parameters are inserted, so the   //
+	// order they are visited in decides which handle each one gets. The RTI and every    //
+	// federate merge the same modules independently and must end up with the same        //
+	// handles, so the order cannot be left to the iteration order of a hash set (which   //
+	// differs from one process to the next). Everything is visited in name order.        //
+	////////////////////////////////////////////////////////////////////////////////////////
+	private List<OCMetadata> sortedChildren( OCMetadata clazz )
+	{
+		List<OCMetadata> sorted = new ArrayList<OCMetadata>( clazz.getChildTypes() );
+		sorted.sort( Comparator.comparing(OCMetadata::getLocalName) );
+		return sorted;
+	}
+
+	private List<ICMetadata> sortedChildren( ICMetadata clazz )
+	{
+		List<ICMetadata> sorted = new ArrayList<ICMetadata>( clazz.getChildTypes() );
+		sorted.sort( Comparator.comparing(ICMetadata::getLocalName) );
+		return sorted;
+	}
+
+	private List<ACMetadata> sortedAttributes( OCMetadata clazz )
+	{
+		List<ACMetadata> sorted = new ArrayList<ACMetadata>( clazz.getDeclaredAttributes() );
+		sorted.sort( Comparator.comparing(ACMetadata::getName) );
+		return sorted;
+	}
+
+	private List<PCMetadata> sortedParameters( ICMetadata clazz )
+	{
+		List<PCMetadata> sorted = new ArrayList<PCMetadata>( clazz.getDeclaredParameters() );
+		sorted.sort( Comparator.comparing(PCMetadata::getName) );
+		return sorted;
 	}
 
 	//----------------------------------------------------------

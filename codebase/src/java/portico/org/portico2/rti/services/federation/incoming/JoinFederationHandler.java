@@ -19,7 +19,9 @@ import java.util.Map;
 import org.portico.lrc.compat.JConfigurationException;
 import org.portico.lrc.compat.JException;
 import org.portico.lrc.compat.JRTIinternalError;
+import org.portico.lrc.model.ModelMerger;
 import org.portico2.common.messaging.MessageContext;
+import org.portico2.common.services.federation.msg.ExtendFom;
 import org.portico2.common.services.federation.msg.JoinFederation;
 import org.portico2.common.services.federation.msg.WelcomePack;
 import org.portico2.rti.RtiConnection;
@@ -64,6 +66,21 @@ public class JoinFederationHandler extends RTIMessageHandler
 		RtiConnection connection = request.getConnection();
 		if( connection == null )
 			throw new JRTIinternalError( "Could not find the connection for the federate %s", federateName );
+
+		// Extend the federation's object model with any modules the federate brought along.
+		// A dry run comes first so that modules that conflict with the current FOM are
+		// refused (and the join with them) without leaving the model half changed.
+		if( request.getParsedJoinModules().isEmpty() == false )
+		{
+			ModelMerger.mergeDryRun( federation.getFOM(), request.getParsedJoinModules() );
+			// captured before the merge, so that the federates already here merge exactly
+			// what we are about to merge and end up with the same handles
+			ExtendFom notice = new ExtendFom( request.getParsedJoinModules() );
+			ModelMerger.merge( federation.getFOM(), request.getParsedJoinModules() );
+			federation.queueControlMessage( notice );
+			logger.info( "Federate [%s] extended the FOM of federation [%s] with %d module(s)",
+			             federateName, federationName, request.getParsedJoinModules().size() );
+		}
 
 		// Create the federate and attach it to the federation
 		Federate federate = new Federate( federateName, federateType, request.getConnection() );

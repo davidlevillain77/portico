@@ -38,6 +38,7 @@ import org.portico2.common.messaging.MessageSink;
 import org.portico2.common.messaging.MessageType;
 import org.portico2.lrc.services.federation.outgoing.CreateFederationHandler;
 import org.portico2.lrc.services.federation.outgoing.DestroyFederationHandler;
+import org.portico2.lrc.services.federation.incoming.ExtendFomHandler;
 import org.portico2.lrc.services.federation.outgoing.JoinFederationHandler;
 import org.portico2.lrc.services.federation.outgoing.ListFederationsHandler;
 import org.portico2.lrc.services.federation.outgoing.ResignFederationHandler;
@@ -179,6 +180,9 @@ public class LRCHandlerRegistry
 		///  Incoming Handlers   //////////////////////////////////////////////////
 		///////////////////////////////////////////////////////////////////////////
 		MessageSink in = lrc.getIncomingSink();
+
+		// Federation Management
+		in.register( MessageType.ExtendFom,               new ExtendFomHandler() );
 
 		// Synchronization Points
 		in.register( MessageType.AnnounceSyncPoint,       new SyncAnnounceCallbackHandler() );

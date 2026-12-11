@@ -30,6 +30,7 @@ public enum MessageType
 	DestroyFederation       ( (short)6 ),
 	ListFederations         ( (short)7 ),
 	Authenticate            ( (short)8 ),   // Used by Authentication protocol
+	ExtendFom               ( (short)9 ),   // RTI tells federates of FOM modules added at join
 
 	// Non-HLA Messages (010-039)
 	SuccessResponse         ( (short)14 ),
