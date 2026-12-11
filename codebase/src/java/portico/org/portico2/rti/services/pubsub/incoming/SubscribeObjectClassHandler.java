@@ -26,6 +26,7 @@ import org.portico.lrc.compat.JObjectClassNotDefined;
 import org.portico.lrc.compat.JRTIinternalError;
 import org.portico.lrc.model.OCMetadata;
 import org.portico2.common.messaging.MessageContext;
+import org.portico.lrc.PorticoConstants;
 import org.portico2.common.services.object.msg.DiscoverObject;
 import org.portico2.common.services.pubsub.msg.SubscribeObjectClass;
 import org.portico2.rti.federation.Federate;
@@ -152,12 +153,13 @@ public class SubscribeObjectClassHandler extends RTIMessageHandler
 	
 	/**
 	 * Ask the owners of the given attributes of the instance to provide their current values.
-	 * Attributes that nobody owns, that the RTI itself maintains or that belong to the newly
-	 * subscribed federate are left alone.
+	 * Attributes that nobody owns or that belong to the newly subscribed federate are left
+	 * alone; for those the RTI maintains itself (MOM), the RTI sends the values.
 	 */
 	private void requestCurrentValues( ROCInstance instance, Set<Integer> attributes, int subscriber )
 	{
 		Map<Integer,HashSet<Integer>> owners = new HashMap<>();
+		HashSet<Integer> rtiOwned = new HashSet<>();
 		for( int attributeHandle : attributes )
 		{
 			RACInstance attribute = instance.getAttribute( attributeHandle );
@@ -165,6 +167,12 @@ public class SubscribeObjectClassHandler extends RTIMessageHandler
 				continue;
 
 			int owner = attribute.getOwner();
+			if( owner == PorticoConstants.RTI_HANDLE )
+			{
+				rtiOwned.add( attributeHandle );
+				continue;
+			}
+
 			if( owner == subscriber || federation.containsFederate(owner) == false )
 				continue;
 
@@ -176,6 +184,10 @@ public class SubscribeObjectClassHandler extends RTIMessageHandler
 			RequestObjectUpdate request = new RequestObjectUpdate( instance.getHandle(), entry.getValue() );
 			super.queueUnicast( request, entry.getKey() );
 		}
+
+		// MOM objects belong to the RTI, which provides their values itself
+		if( rtiOwned.isEmpty() == false )
+			momManager.updateMomObject( instance.getHandle(), rtiOwned );
 	}
 
 	//----------------------------------------------------------

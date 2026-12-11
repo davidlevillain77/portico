@@ -68,6 +68,9 @@ public class EnableAsyncDeliveryHandler extends RTIMessageHandler
 		if( logger.isDebugEnabled() )
 			logger.debug( "SUCCESS Enabled asynchronous delivery for ["+moniker(federate)+"]" );
 
+		// let anybody watching the MOM object of the federate know
+		momManager.federateAttributesChanged( federate, "HLAtimeRegulating", "HLAtimeConstrained", "HLAasynchronousDelivery", "HLAtimeManagerState", "HLAlogicalTime", "HLAlookahead" );
+
 		context.success();
 	}
 

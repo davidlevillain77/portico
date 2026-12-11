@@ -82,6 +82,44 @@ public class MomFederateLifecycleTest extends Abstract1516eTest
 	
 	//////////////////////////////////////////////////////////////////////////////////////////
 	////////////////////////////////////// Test Methods //////////////////////////////////////
+	/////////////////////////////////////////////////////
+	// TEST: testMomFederateValuesArriveWithoutAsking() //
+	/////////////////////////////////////////////////////
+	/**
+	 * A monitoring tool subscribes to HLAfederate and expects to be told who is there. It
+	 * must get the values of the MOM objects it discovers without having to ask for them,
+	 * both for the federates that were there before it subscribed and for those that join
+	 * later, and it must hear about it when the time switches of a federate change.
+	 */
+	@Test(enabled=true)
+	public void testMomFederateValuesArriveWithoutAsking() throws Exception
+	{
+		int momHandle = defaultFederate.quickOCHandle( "HLAobjectRoot.HLAmanager.HLAfederate" );
+		int nameHandle = defaultFederate.quickACHandle( momHandle, "HLAfederateName" );
+		int typeHandle = defaultFederate.quickACHandle( momHandle, "HLAfederateType" );
+		int regulatingHandle = defaultFederate.quickACHandle( momHandle, "HLAtimeRegulating" );
+		defaultFederate.quickSubscribe( momHandle, nameHandle, typeHandle, regulatingHandle );
+
+		// the federate that was already there
+		TestObject one = defaultFederate.fedamb.waitForLatestDiscovery( momHandle );
+		defaultFederate.fedamb.waitForUpdate( one.getHandle() );
+		Assert.assertEquals( decodeString(one.getAttributes().get(nameHandle)), "defaultFederate" );
+		Assert.assertEquals( decodeString(one.getAttributes().get(typeHandle)), "defaultFederateType" );
+
+		// a federate that joins afterwards
+		secondFederate.quickJoin();
+		TestObject two = defaultFederate.fedamb.waitForLatestDiscovery( momHandle );
+		defaultFederate.fedamb.waitForUpdate( two.getHandle() );
+		Assert.assertEquals( decodeString(two.getAttributes().get(nameHandle)), "secondFederate" );
+		Assert.assertEquals( decodeString(two.getAttributes().get(typeHandle)), "secondFederateType" );
+		Assert.assertEquals( two.getAttributes().get(regulatingHandle)[3], (byte)0 );
+
+		// a change of its time switches
+		secondFederate.quickEnableRegulating( 1.0 );
+		defaultFederate.fedamb.waitForUpdate( two.getHandle() );
+		Assert.assertEquals( two.getAttributes().get(regulatingHandle)[3], (byte)1 );
+	}
+
 	//////////////////////////////////////////////////////////////////////////////////////////
 
 	//////////////////////////////////////////////

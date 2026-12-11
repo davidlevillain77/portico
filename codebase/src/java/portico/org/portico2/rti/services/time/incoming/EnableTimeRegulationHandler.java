@@ -132,6 +132,9 @@ public class EnableTimeRegulationHandler extends RTIMessageHandler
 		}
 
 		// Send back our reponse and make sure we provide the time we actually assigned
+		// let anybody watching the MOM object of the federate know
+		momManager.federateAttributesChanged( federate, "HLAtimeRegulating", "HLAtimeConstrained", "HLAasynchronousDelivery", "HLAtimeManagerState", "HLAlogicalTime", "HLAlookahead" );
+
 		context.success( newTime );
 	}
 

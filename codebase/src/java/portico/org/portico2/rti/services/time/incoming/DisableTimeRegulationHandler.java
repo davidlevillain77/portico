@@ -58,6 +58,9 @@ public class DisableTimeRegulationHandler extends RTIMessageHandler
 		// check to see if anyone needs an advance in light of time regulation being disabled
 		queueDummyAdvance();
 		
+		// let anybody watching the MOM object of the federate know
+		momManager.federateAttributesChanged( federate, "HLAtimeRegulating", "HLAtimeConstrained", "HLAasynchronousDelivery", "HLAtimeManagerState", "HLAlogicalTime", "HLAlookahead" );
+
 		context.success();
 	}
 

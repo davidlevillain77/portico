@@ -446,6 +446,25 @@ public class Federation
 	}
 
 	/**
+	 * Send a data message that the RTI itself produced (such as an update of a MOM object)
+	 * through the same ordered queue as the RTI's notifications. This guarantees that the
+	 * federates see it after anything queued earlier, such as the discovery of the object the
+	 * update is for. Going around the queue would let the update overtake the discovery, and
+	 * the federate would then throw it away as being for an unknown object.
+	 *
+	 * @param message The message to send
+	 */
+	public final void queueRtiDataMessage( PorticoMessage message )
+	{
+		synchronized( this )
+		{
+			this.incomingSink.process( new MessageContext(message) );
+		}
+
+		queueControlMessage( message );
+	}
+
+	/**
 	 * Broadcast the given message to all the connections that are linked to this federation except for
 	 * the connection that sent it. Note that we keep one instance of each connection, even if multiple
 	 * federates are using it. As such, if we have 10 federates spread across 3 connections, this will

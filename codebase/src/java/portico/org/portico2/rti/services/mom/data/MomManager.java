@@ -162,8 +162,43 @@ public class MomManager implements SaveRestoreTarget
 				update = theFederate.generateUpdate( attributes );
 		}
 
-		if( update != null )
-			federation.queueDataMessage( update, null );
+		if( update != null && update.getAttributes().isEmpty() == false )
+			federation.queueRtiDataMessage( update );
+	}
+
+	/**
+	 * Send the current values of the named attributes (canonical MOM names, such as
+	 * <code>HLAtimeRegulating</code>) of the MOM object of the given federate to whoever has
+	 * discovered that object. Called when the RTI changes the state behind those attributes.
+	 */
+	public void federateAttributesChanged( int federateHandle, String... canonicalNames )
+	{
+		if( !this.enabled || this.isRestoring() )
+			return;
+
+		for( MomFederate federate : this.momFederation.getFederates() )
+		{
+			if( federate.getFederateHandle() != federateHandle )
+				continue;
+
+			ROCInstance instance =
+				federation.getRepository().getObject( federate.getFederateObjectInstanceHandle() );
+			if( instance == null || instance.getDiscoverers().isEmpty() )
+				return;
+
+			Set<String> wanted = new java.util.HashSet<>( java.util.Arrays.asList(canonicalNames) );
+			Set<Integer> handles = new java.util.HashSet<>();
+			for( int handle : instance.getRegisteredType().getAllAttributeHandles() )
+			{
+				String name = Mom.getMomAttributeName( CANONICAL_VERSION, handle );
+				if( name != null && wanted.contains(name) )
+					handles.add( handle );
+			}
+
+			if( handles.isEmpty() == false )
+				updateMomObject( instance.getHandle(), handles );
+			return;
+		}
 	}
 	
 	////////////////////////////////////////////////////////////////////////////////////////
@@ -217,6 +252,11 @@ public class MomManager implements SaveRestoreTarget
 		{
 			DiscoverObject discover = new DiscoverObject( instance );
 			this.queueManycast( discover, subscriptions.keySet() );
+
+			// Follow the discovery with the values of the object. Nobody else will: the RTI
+			// is the owner, and the subscribers have no reason to ask for what they are
+			// used to being given (name, type, host and so on never change again).
+			updateMomObject( instance.getHandle(), federateClass.getAllAttributeHandles() );
 		}
 	}
 
