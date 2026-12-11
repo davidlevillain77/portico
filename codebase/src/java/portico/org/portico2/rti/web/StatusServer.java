@@ -47,12 +47,15 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 /**
- * A small, read-only web view of the RTI: which federations exist, which federates are
- * connected to them and what each of them is doing (time management, publications and
- * subscriptions, sync points) plus a short history of joins, resigns and lost federates.
+ * A small web console for the RTI: which federations exist, which federates are connected
+ * to them and what each of them is doing (time management, publications and subscriptions,
+ * sync points) plus a short history of joins, resigns and lost federates.
  * <p/>
  * It serves a single self-contained page at <code>/</code> which polls the same information
- * as JSON from <code>/api/status</code>. Nothing can be changed through it.
+ * as JSON from <code>/api/status</code>. Two things can be changed through it: a federate can
+ * be ejected (<code>POST /api/eject</code>) and a federation without federates destroyed
+ * (<code>POST /api/destroy</code>). Who may do so is a setting ({@link #setActionsPolicy}),
+ * by default only a browser running on the same machine as the RTI.
  */
 public class StatusServer
 {
@@ -67,6 +70,7 @@ public class StatusServer
 	private final Logger logger;
 	private final long startTime;
 	private HttpServer server;
+	private volatile String actionsPolicy = "local"; // local, all or off
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -103,6 +107,8 @@ public class StatusServer
 			HttpServer http = HttpServer.create( socketAddress, 0 );
 			http.createContext( "/", this::handlePage );
 			http.createContext( "/api/status", this::handleStatus );
+			http.createContext( "/api/eject", this::handleEject );
+			http.createContext( "/api/destroy", this::handleDestroy );
 			http.setExecutor( Executors.newSingleThreadExecutor( runnable -> {
 				Thread thread = new Thread( runnable, "RTI Status Page" );
 				thread.setDaemon( true );
@@ -121,6 +127,15 @@ public class StatusServer
 			logger.warn( "Status page is not available (port "+port+"): "+e.getMessage() );
 			return false;
 		}
+	}
+
+	/**
+	 * @param policy Who may act through the page: <code>local</code> (browsers on this
+	 *               machine), <code>all</code> or <code>off</code>
+	 */
+	public void setActionsPolicy( String policy )
+	{
+		this.actionsPolicy = policy == null ? "local" : policy.trim().toLowerCase();
 	}
 
 	public synchronized void stop()
@@ -145,11 +160,11 @@ public class StatusServer
 	{
 		if( exchange.getRequestURI().getPath().equals("/") == false )
 		{
-			respond( exchange, 404, "text/plain; charset=utf-8", "Not found" );
+			respond( exchange, "GET", 404, "text/plain; charset=utf-8", "Not found" );
 			return;
 		}
 
-		respond( exchange, 200, "text/html; charset=utf-8", StatusPage.HTML );
+		respond( exchange, "GET", 200, "text/html; charset=utf-8", StatusPage.html() );
 	}
 
 	private void handleStatus( HttpExchange exchange ) throws IOException
@@ -158,7 +173,7 @@ public class StatusServer
 		int code = 200;
 		try
 		{
-			body = buildStatus();
+			body = buildStatus( mayAct(exchange) );
 		}
 		catch( Exception e )
 		{
@@ -167,24 +182,145 @@ public class StatusServer
 			body = "{\"error\":"+Json.quote(String.valueOf(e.getMessage()))+"}";
 		}
 
-		respond( exchange, code, "application/json; charset=utf-8", body );
+		respond( exchange, "GET", code, "application/json; charset=utf-8", body );
 	}
 
-	private void respond( HttpExchange exchange, int code, String type, String body ) throws IOException
+	private void handleEject( HttpExchange exchange ) throws IOException
+	{
+		handleAction( exchange, parameters -> {
+			String federation = parameters.get( "federation" );
+			String federate = parameters.get( "federate" );
+			if( federation == null || federate == null )
+				throw new IllegalArgumentException( "Expected a federation name and a federate handle" );
+
+			String name = rti.getInbox().ejectFederate( federation, Integer.parseInt(federate.trim()) );
+			return "Federate "+name+" ejected";
+		});
+	}
+
+	private void handleDestroy( HttpExchange exchange ) throws IOException
+	{
+		handleAction( exchange, parameters -> {
+			String federation = parameters.get( "federation" );
+			if( federation == null )
+				throw new IllegalArgumentException( "Expected a federation name" );
+
+			rti.getInbox().destroyEmptyFederation( federation );
+			return "Federation "+federation+" destroyed";
+		});
+	}
+
+	private interface Action
+	{
+		String run( Map<String,String> parameters ) throws Exception;
+	}
+
+	/**
+	 * Run something that changes the RTI on behalf of the page. It only goes ahead for a POST
+	 * that the page itself sent (it carries a header that a form or a link on another site
+	 * cannot set, and names no foreign origin) from somebody the actions policy lets act.
+	 */
+	private void handleAction( HttpExchange exchange, Action action ) throws IOException
+	{
+		int code = 200;
+		String message;
+		if( exchange.getRequestMethod().equalsIgnoreCase("POST") == false )
+		{
+			code = 405;
+			message = "POST only";
+		}
+		else if( mayAct(exchange) == false )
+		{
+			code = 403;
+			message = actionsPolicy.equals("off") ?
+				"Actions are turned off on this RTI" :
+				"Actions are only accepted from the machine the RTI runs on";
+		}
+		else if( isOwnRequest(exchange) == false )
+		{
+			code = 403;
+			message = "Not a request from the RTI page";
+		}
+		else
+		{
+			try
+			{
+				message = action.run( parseQuery(exchange.getRequestURI().getRawQuery()) );
+			}
+			catch( Exception e )
+			{
+				code = 400;
+				message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+			}
+		}
+
+		String body = "{\"ok\":"+(code == 200)+",\"message\":"+Json.quote(message)+"}";
+		respond( exchange, exchange.getRequestMethod().toUpperCase(), code,
+		         "application/json; charset=utf-8", body );
+	}
+
+	/** @return true if the sender of the request is allowed to change things */
+	private boolean mayAct( HttpExchange exchange )
+	{
+		if( actionsPolicy.equals("all") )
+			return true;
+		else if( actionsPolicy.equals("off") )
+			return false;
+
+		InetSocketAddress remote = exchange.getRemoteAddress();
+		return remote != null && remote.getAddress() != null && remote.getAddress().isLoopbackAddress();
+	}
+
+	/** @return true if the request can only have been sent by the script of our own page */
+	private boolean isOwnRequest( HttpExchange exchange )
+	{
+		if( "1".equals(exchange.getRequestHeaders().getFirst("X-Portico-Action")) == false )
+			return false;
+
+		String origin = exchange.getRequestHeaders().getFirst( "Origin" );
+		String host = exchange.getRequestHeaders().getFirst( "Host" );
+		if( origin == null )
+			return true;
+
+		int scheme = origin.indexOf( "://" );
+		return host != null && scheme > 0 && origin.substring( scheme+3 ).equalsIgnoreCase( host );
+	}
+
+	private Map<String,String> parseQuery( String query )
+	{
+		Map<String,String> parameters = new TreeMap<>();
+		if( query == null )
+			return parameters;
+
+		for( String pair : query.split("&") )
+		{
+			int equals = pair.indexOf( '=' );
+			if( equals <= 0 )
+				continue;
+
+			parameters.put( java.net.URLDecoder.decode(pair.substring(0,equals),StandardCharsets.UTF_8),
+			                java.net.URLDecoder.decode(pair.substring(equals+1),StandardCharsets.UTF_8) );
+		}
+		return parameters;
+	}
+
+	private void respond( HttpExchange exchange, String method, int code, String type, String body )
+		throws IOException
 	{
 		try
 		{
-			if( exchange.getRequestMethod().equalsIgnoreCase("GET") == false )
+			if( exchange.getRequestMethod().equalsIgnoreCase(method) == false )
 			{
 				code = 405;
 				type = "text/plain; charset=utf-8";
-				body = "Read only";
+				body = method+" only";
 			}
 
 			byte[] bytes = body.getBytes( StandardCharsets.UTF_8 );
 			exchange.getResponseHeaders().set( "Content-Type", type );
 			exchange.getResponseHeaders().set( "Cache-Control", "no-store" );
 			exchange.getResponseHeaders().set( "X-Content-Type-Options", "nosniff" );
+			exchange.getResponseHeaders().set( "X-Frame-Options", "DENY" );
 			exchange.sendResponseHeaders( code, bytes.length );
 			try( OutputStream out = exchange.getResponseBody() )
 			{
@@ -205,9 +341,20 @@ public class StatusServer
 	 */
 	public String buildStatus()
 	{
+		return buildStatus( false );
+	}
+
+	/**
+	 * @param actionsAllowed Whether whoever asks may eject federates and destroy federations
+	 * @return A JSON document describing the current state of the RTI
+	 */
+	public String buildStatus( boolean actionsAllowed )
+	{
 		Json json = new Json();
 		json.beginObject();
 		json.field( "rtiVersion", PorticoConstants.RTI_VERSION );
+		json.field( "actions", actionsAllowed );
+		json.field( "host", localHostName() );
 		json.field( "startedAt", startTime );
 		json.field( "now", System.currentTimeMillis() );
 
@@ -343,6 +490,7 @@ public class StatusServer
 		json.field( "name", federate.getFederateName() );
 		json.field( "type", federate.getFederateType() );
 		json.field( "address", describeEndpoint(federate) );
+		json.field( "host", describeHost(federate) );
 
 		// time management
 		TimeStatus time = federation.getTimeManager().getTimeStatus( handle );
@@ -355,6 +503,7 @@ public class StatusServer
 			json.field( "lookahead", time.getLookahead() );
 			json.field( "advancing", time.isInAdvancingState() );
 			json.field( "requestedTime", time.getRequestedTime() );
+			json.field( "lbts", time.getLbts() );
 		}
 
 		// declarations
@@ -384,9 +533,33 @@ public class StatusServer
 			json.field( "reflectionsReceived", metrics.getTotalReflectionsReceived() );
 			json.field( "interactionsSent", metrics.getTotalInteractionsSent() );
 			json.field( "interactionsReceived", metrics.getTotalInteractionsReceived() );
+			json.field( "objectsRegistered", metrics.getObjectsRegistered() );
+			json.field( "objectsDiscovered", metrics.getObjectsDiscovered() );
+			json.field( "objectsDeleted", metrics.getObjectsDeleted() );
 		}
 
 		json.endObject();
+	}
+
+	private String localHostName()
+	{
+		try
+		{
+			return InetAddress.getLocalHost().getHostName();
+		}
+		catch( Exception e )
+		{
+			return "localhost";
+		}
+	}
+
+	private String describeHost( Federate federate )
+	{
+		Object endpoint = federate.getEndpoint();
+		if( endpoint instanceof org.portico2.common.network.transport.tcp.TcpClientProxy )
+			return ((org.portico2.common.network.transport.tcp.TcpClientProxy)endpoint).getRemoteHost();
+		else
+			return localHostName();
 	}
 
 	private String describeEndpoint( Federate federate )

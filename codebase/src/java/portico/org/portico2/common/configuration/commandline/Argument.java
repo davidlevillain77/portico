@@ -30,6 +30,7 @@ public enum Argument
 	// Status Page
 	HttpPort   ( "http-port",   "rti.http.port",    "[port]",    "Port of the RTI status web page, 0 to turn it off (default: 52296)" ),
 	HttpAddress( "http-address","rti.http.address", "[address]", "Address the status web page listens on (default: all)" ),
+	HttpActions( "http-actions","rti.http.actions", "[who]",     "Who may act through the web page (eject a federate...): local, all or off (default: local)" ),
 	
 	// Logging Configuration
 	LogLevel   ( "log-level",   "log.level", "[string]", "Threshold for logging. OFF for none. (default: INFO)" ),

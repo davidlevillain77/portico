@@ -109,6 +109,7 @@ public class RTI
 		if( httpPort > 0 )
 		{
 			this.statusServer = new StatusServer( this );
+			this.statusServer.setActionsPolicy( rid.getRtiConfiguration().getHttpActions() );
 			this.statusServer.start( rid.getRtiConfiguration().getHttpAddress(), httpPort );
 		}
 

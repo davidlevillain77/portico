@@ -341,34 +341,131 @@ public class RtiInbox
 					logger.warn( "Connection to federate [%s] in federation [%s] was lost; resigning it",
 					             federate.getFederateName(),
 					             federation.getFederationName() );
-
-					ResignFederation resign =
-						new ResignFederation( JResignAction.DELETE_OBJECTS_AND_RELEASE_ATTRIBUTES,
-						                      federate.getFederateName(),
-						                      federate.getFederateType(),
-						                      federation.getFederationName() );
-					resign.setFederateLost( true );
 					rti.getEventLog().add( "Federate lost", federation.getFederationName(),
 					                       federate.getFederateName()+" was resigned by the RTI because its"+
 					                       " connection ("+endpoint+") dropped" );
-					resign.setSourceFederate( federate.getFederateHandle() );
-					resign.setTargetFederation( federation.getFederationHandle() );
-					try
-					{
-						MessageContext context = new MessageContext( resign );
-						federation.getIncomingSink().process( context );
-						if( context.isErrorResponse() )
-							logger.warn( "Could not resign lost federate [%s]: %s",
-							             federate.getFederateName(),
-							             context.getErrorResponseException().getMessage() );
-					}
-					catch( Exception e )
-					{
-						logger.warn( "Could not resign lost federate ["+federate.getFederateName()+"]", e );
-					}
+					forceResign( federation, federate );
 				}
 			}
 		}
+	}
+
+	/**
+	 * Resign a federate on its behalf, deleting the objects it owns, as happens when its
+	 * connection drops. The caller must hold the lock of the federation.
+	 *
+	 * @return true if the federate is no longer a member of the federation
+	 */
+	private boolean forceResign( Federation federation, Federate federate )
+	{
+		ResignFederation resign =
+			new ResignFederation( JResignAction.DELETE_OBJECTS_AND_RELEASE_ATTRIBUTES,
+			                      federate.getFederateName(),
+			                      federate.getFederateType(),
+			                      federation.getFederationName() );
+		resign.setFederateLost( true );
+		resign.setSourceFederate( federate.getFederateHandle() );
+		resign.setTargetFederation( federation.getFederationHandle() );
+		try
+		{
+			MessageContext context = new MessageContext( resign );
+			federation.getIncomingSink().process( context );
+			if( context.isErrorResponse() )
+			{
+				logger.warn( "Could not resign federate [%s]: %s",
+				             federate.getFederateName(),
+				             context.getErrorResponseException().getMessage() );
+			}
+		}
+		catch( Exception e )
+		{
+			logger.warn( "Could not resign federate ["+federate.getFederateName()+"]", e );
+		}
+
+		return federation.containsFederate( federate.getFederateHandle() ) == false;
+	}
+
+	/**
+	 * Throw a federate out of its federation at the request of whoever operates the RTI. The
+	 * federate is resigned (its objects are deleted) and, if nothing else uses it, its
+	 * connection to the RTI is closed so that it finds out.
+	 *
+	 * @return The name of the federate that was ejected
+	 * @throws JRTIinternalError If there is no such federation or federate, or it would not go
+	 */
+	public String ejectFederate( String federationName, int federateHandle ) throws JRTIinternalError
+	{
+		Federation federation = federationManager.getFederation( federationName );
+		if( federation == null )
+			throw new JRTIinternalError( "No federation named ["+federationName+"]" );
+
+		Object endpoint;
+		String name;
+		synchronized( federation )
+		{
+			Federate federate = federation.getFederate( federateHandle );
+			if( federate == null )
+				throw new JRTIinternalError( "No federate with handle ["+federateHandle+"] in ["+federationName+"]" );
+
+			name = federate.getFederateName();
+			endpoint = federate.getEndpoint();
+			logger.warn( "Federate [%s] ejected from federation [%s] by the operator", name, federationName );
+			rti.getEventLog().add( "Federate ejected", federationName,
+			                       name+" was ejected from the federation by the operator" );
+			if( forceResign(federation,federate) == false )
+				throw new JRTIinternalError( "Federate ["+name+"] could not be resigned, see the RTI log" );
+		}
+
+		// Close its connection unless another federate lives on it (a federate that is
+		// resigned behind its back but still connected would only get errors from then on)
+		if( endpoint instanceof org.portico2.common.network.transport.tcp.TcpClientProxy )
+		{
+			boolean shared = false;
+			for( Federation other : new ArrayList<>(federationManager.getActiveFederations()) )
+			{
+				synchronized( other )
+				{
+					for( Federate federate : other.getFederates() )
+						shared |= federate.getEndpoint() == endpoint;
+				}
+			}
+
+			if( shared == false )
+			{
+				try
+				{
+					((org.portico2.common.network.transport.tcp.TcpClientProxy)endpoint).shutdown();
+				}
+				catch( Exception e )
+				{
+					logger.warn( "Could not close the connection of ejected federate ["+name+"]", e );
+				}
+			}
+		}
+
+		return name;
+	}
+
+	/**
+	 * Destroy a federation that has no federates left, at the request of whoever operates
+	 * the RTI (a federation whose creator went away without destroying it stays otherwise).
+	 */
+	public synchronized void destroyEmptyFederation( String federationName ) throws JRTIinternalError
+	{
+		Federation federation = federationManager.getFederation( federationName );
+		if( federation == null )
+			throw new JRTIinternalError( "No federation named ["+federationName+"]" );
+
+		synchronized( federation )
+		{
+			if( federation.containsFederates() )
+				throw new JRTIinternalError( "Federation ["+federationName+"] still has federates" );
+
+			federationManager.destroyFederation( federation );
+		}
+
+		logger.info( "SUCCESS Destroyed federation name="+federationName+" (by the operator)" );
+		rti.getEventLog().add( "Federation destroyed", federationName, "Federation destroyed by the operator" );
 	}
 
 	private synchronized void destroyFederation( MessageContext context )

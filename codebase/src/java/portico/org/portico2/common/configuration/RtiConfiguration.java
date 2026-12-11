@@ -42,6 +42,7 @@ public class RtiConfiguration
 	private Map<String,ConnectionConfiguration> rtiConnections;
 	private int httpPort;       // port of the status web page, <= 0 for none
 	private String httpAddress; // address the status web page listens on, null for all
+	private String httpActions; // who may act through the web page: local, all or off
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -51,6 +52,7 @@ public class RtiConfiguration
 		this.rtiConnections = new HashMap<>();
 		this.httpPort = DEFAULT_HTTP_PORT;
 		this.httpAddress = null;
+		this.httpActions = "local";
 	}
 
 	//----------------------------------------------------------
@@ -80,6 +82,25 @@ public class RtiConfiguration
 	public void setHttpAddress( String httpAddress )
 	{
 		this.httpAddress = httpAddress;
+	}
+
+	/**
+	 * @return Who may change things through the web page (eject a federate, destroy an empty
+	 *         federation): <code>local</code> for browsers on the machine the RTI runs on,
+	 *         <code>all</code> for anybody who can reach the page, <code>off</code> for nobody.
+	 */
+	public String getHttpActions()
+	{
+		return this.httpActions;
+	}
+
+	public void setHttpActions( String httpActions )
+	{
+		String value = httpActions == null ? "" : httpActions.trim().toLowerCase();
+		if( value.equals("local") || value.equals("all") || value.equals("off") )
+			this.httpActions = value;
+		else
+			throw new JConfigurationException( "Invalid web page actions setting (local, all or off): "+httpActions );
 	}
 
 	public ConnectionConfiguration getConnection( String name )

@@ -271,6 +271,7 @@ public class RID
 				}
 				break;
 			case HttpAddress: rtiConfiguration.setHttpAddress( value ); break;
+			case HttpActions: rtiConfiguration.setHttpActions( value ); break;
 			default: throw new JConfigurationException( "Unknown argument: "+argument );
 		}
 	}
