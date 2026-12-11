@@ -14,6 +14,8 @@
  */
 package org.portico2.rti;
 
+import org.portico2.rti.web.EventLog;
+import org.portico2.rti.web.StatusServer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.portico.lrc.compat.JConfigurationException;
@@ -38,6 +40,8 @@ public class RTI
 	// Network Connections / Listeners
 	private RtiConnectionManager connectionManager;
 	private RtiInbox inbox; // processes messages
+	private EventLog eventLog = new EventLog();
+	private StatusServer statusServer;
 	
 	// Active Federations
 	private FederationManager federationManager;
@@ -100,6 +104,14 @@ public class RTI
 		// install a shutdown hook to clean up gracefully if the JVM is terminated
 		Runtime.getRuntime().addShutdownHook( new RtiShutdownHook(this) );
 		
+		// start the status page if we've been asked for one
+		int httpPort = rid.getRtiConfiguration().getHttpPort();
+		if( httpPort > 0 )
+		{
+			this.statusServer = new StatusServer( this );
+			this.statusServer.start( rid.getRtiConfiguration().getHttpAddress(), httpPort );
+		}
+
 		this.running = true;
 		logger.info( "RTI is up. Connections active and ready for bizness!\n" );
 	}
@@ -111,6 +123,13 @@ public class RTI
 
 		logger.info( "Shutting down the RTI" );
 		
+		// stop the status page
+		if( this.statusServer != null )
+		{
+			this.statusServer.stop();
+			this.statusServer = null;
+		}
+
 		// kill the active connections
 		this.connectionManager.shutdown();
 		
@@ -120,6 +139,18 @@ public class RTI
 	////////////////////////////////////////////////////////////////////////////////////////
 	///  Message Handling   ////////////////////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////////////////////////
+	/** @return The record of notable events (joins, resigns, lost federates...) in this RTI */
+	public EventLog getEventLog()
+	{
+		return this.eventLog;
+	}
+
+	/** @return The port the status web page is served on, or -1 if it isn't being served */
+	public int getStatusPagePort()
+	{
+		return this.statusServer == null ? -1 : this.statusServer.getPort();
+	}
+
 	public RtiInbox getInbox()
 	{
 		return this.inbox;

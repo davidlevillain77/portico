@@ -33,10 +33,15 @@ public class RtiConfiguration
 	//                    STATIC VARIABLES
 	//----------------------------------------------------------
 
+	/** Default port for the RTI status web page */
+	public static final int DEFAULT_HTTP_PORT = 8989;
+
 	//----------------------------------------------------------
 	//                   INSTANCE VARIABLES
 	//----------------------------------------------------------
 	private Map<String,ConnectionConfiguration> rtiConnections;
+	private int httpPort;       // port of the status web page, <= 0 for none
+	private String httpAddress; // address the status web page listens on, null for all
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -44,6 +49,8 @@ public class RtiConfiguration
 	protected RtiConfiguration()
 	{
 		this.rtiConnections = new HashMap<>();
+		this.httpPort = DEFAULT_HTTP_PORT;
+		this.httpAddress = null;
 	}
 
 	//----------------------------------------------------------
@@ -53,6 +60,28 @@ public class RtiConfiguration
 	////////////////////////////////////////////////////////////////////////////////////////
 	/// Network Configuration Options    ///////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////////////////////////
+	/** @return The port that the RTI status web page is served on. Zero or less means none. */
+	public int getHttpPort()
+	{
+		return this.httpPort;
+	}
+
+	public void setHttpPort( int httpPort )
+	{
+		this.httpPort = httpPort;
+	}
+
+	/** @return The address the status web page listens on, or null for all addresses */
+	public String getHttpAddress()
+	{
+		return this.httpAddress;
+	}
+
+	public void setHttpAddress( String httpAddress )
+	{
+		this.httpAddress = httpAddress;
+	}
+
 	public ConnectionConfiguration getConnection( String name )
 	{
 		return rtiConnections.get( name );

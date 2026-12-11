@@ -67,6 +67,8 @@ public class Main
 		// create and launch the RTI process
 		RTI rti = new RTI( rid );
 		rti.startup();
+		if( rti.getStatusPagePort() > 0 )
+			System.out.println( "Status page: http://localhost:"+rti.getStatusPagePort()+"/" );
 		
 		// keep the RTI active - in the future we will start a simple command line processor here
 		RtiCli cli = new RtiCli( rti );

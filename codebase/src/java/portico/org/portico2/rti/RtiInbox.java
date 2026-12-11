@@ -237,6 +237,7 @@ public class RtiInbox
 		federation.addRawFomModules( request.getRawFomModules() );
 		
 		logger.info( "SUCCESS Created federation name="+name );
+		rti.getEventLog().add( "Federation created", name, "Federation created" );
 		context.success( CreateFederation.KEY_FEDERATION_HANDLE, federation.getFederationHandle() );
 		context.success( CreateFederation.KEY_FEDERATION_NAME, federation.getFederationName() );
 		context.success( CreateFederation.KEY_FOM, federation.getFOM() );
@@ -275,6 +276,9 @@ public class RtiInbox
     			if( federate != null )
     				federate.setEndpoint( context.getOrigin() );
 
+    			rti.getEventLog().add( "Federate joined", federation.getFederationName(),
+    			                       request.getFederateName()+" joined" );
+
     			logger.info( "Federate [%s] joined federation via connection %s (type:%s)",
     			             request.getFederateName(),
     			             connection.getName(),
@@ -299,6 +303,12 @@ public class RtiInbox
     		synchronized( federation )
     		{
     			federation.getIncomingSink().process( context );
+    		}
+
+    		if( context.isSuccessResponse() )
+    		{
+    			rti.getEventLog().add( "Federate resigned", federation.getFederationName(),
+    			                       request.getFederateName()+" resigned ("+request.getResignAction()+")" );
     		}
 		}
 		catch( Exception e )
@@ -338,6 +348,9 @@ public class RtiInbox
 						                      federate.getFederateType(),
 						                      federation.getFederationName() );
 					resign.setFederateLost( true );
+					rti.getEventLog().add( "Federate lost", federation.getFederationName(),
+					                       federate.getFederateName()+" was resigned by the RTI because its"+
+					                       " connection ("+endpoint+") dropped" );
 					resign.setSourceFederate( federate.getFederateHandle() );
 					resign.setTargetFederation( federation.getFederationHandle() );
 					try
@@ -381,6 +394,7 @@ public class RtiInbox
 			// Remove the federation
 			federationManager.destroyFederation( federation );
 			logger.info( "SUCCESS Destroyed federation name=" + name );
+			rti.getEventLog().add( "Federation destroyed", name, "Federation destroyed" );
 			context.success();
 		}
 		catch( Exception e )

@@ -260,6 +260,17 @@ public class RID
 			case RtiHome: break;   // no-op - handled in preload()
 			case LogLevel: log4jConfiguration.setLevel( value ); break;
 			case LogFile:  log4jConfiguration.setFilePath( value ); break;
+			case HttpPort:
+				try
+				{
+					rtiConfiguration.setHttpPort( Integer.parseInt(value.trim()) );
+				}
+				catch( NumberFormatException e )
+				{
+					throw new JConfigurationException( "Invalid status page port: "+value );
+				}
+				break;
+			case HttpAddress: rtiConfiguration.setHttpAddress( value ); break;
 			default: throw new JConfigurationException( "Unknown argument: "+argument );
 		}
 	}
