@@ -45,6 +45,8 @@ if errorlevel 1 (
 rem --- 4. Build ---------------------------------------------------------------
 echo.
 echo === Build ===
+rem The C++ build does not notice header changes, so always rebuild it from scratch
+if exist build\cpp rmdir /s /q build\cpp
 call ant.bat sandbox
 if errorlevel 1 (
 	echo [ERROR] The build failed. The RTI was not started.

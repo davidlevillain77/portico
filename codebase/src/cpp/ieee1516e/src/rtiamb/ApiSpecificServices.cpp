@@ -25,8 +25,7 @@ std::auto_ptr<LogicalTimeFactory> PorticoRtiAmbassador::getTimeFactory() const
            NotConnected,
            RTIinternalError )
 {
-	// TODO fix this so that it returns the stored factory, not just a hard coded one
-	return std::auto_ptr<LogicalTimeFactory>( new HLAfloat64TimeFactory() );
+	return this->javarti->makeTimeFactory();
 }
 
 // Decode handles

@@ -56,6 +56,9 @@ class JavaRTI
 		// federate ambassador to contact back for callbacks
 		FederateAmbassador *fedamb;
 
+		// name of the logical time implementation the federate asked for (empty: the default)
+		std::wstring timeImplementation;
+
 	private:
 		// exception information
 		string eName;
@@ -80,6 +83,13 @@ class JavaRTI
 		void pushException( string exceptionName, string reason );
 		
 		JNIEnv* getJniEnvironment();
+
+		// Logical times handed to the federate are built by the factory that the time
+		// library loaded in this process gives for the federate's time implementation, so
+		// that the federate gets objects of the class it works with.
+		std::auto_ptr<LogicalTimeFactory> makeTimeFactory();
+		std::auto_ptr<LogicalTime> makeTime( jdouble value );
+		std::auto_ptr<LogicalTime> makeTime( jlong value );
 
 	private:
 		void initialize() throw( RTIinternalError );

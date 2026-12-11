@@ -27,7 +27,8 @@ IEEE1516E_NS_START
 std::auto_ptr<LogicalTimeFactory>
 HLAlogicalTimeFactoryFactory::makeLogicalTimeFactory( const std::wstring& implementationName )
 {
-	if( implementationName.compare(L"HLAfloat64TimeFactory") == 0 )
+	// the standard says that an empty name means the default of the RTI
+	if( implementationName.empty() || implementationName.compare(L"HLAfloat64TimeFactory") == 0 )
 	{
 		return auto_ptr<LogicalTimeFactory>( new HLAfloat64TimeFactory() );
 	}

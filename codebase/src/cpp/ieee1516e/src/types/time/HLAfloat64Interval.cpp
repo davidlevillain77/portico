@@ -12,6 +12,7 @@
  *  (that goes for your lawyer as well)
  *
  */
+#include <cstring>
 #include "common.h"
 #include "types/time/TimeImplementations.h"
 
@@ -105,8 +106,9 @@ bool HLAfloat64Interval::isEpsilon() const
 // LogicalTimeIntervals to other federates in updates or interactions
 VariableLengthData HLAfloat64Interval::encode() const
 {
-	// TODO fill me out
-	return VariableLengthData();
+	char buffer[8];
+	encode( buffer, 8 );
+	return VariableLengthData( buffer, 8 );
 }
 
 // Alternate encode for directly filling a buffer
@@ -114,8 +116,21 @@ VariableLengthData HLAfloat64Interval::encode() const
 size_t HLAfloat64Interval::encode( void* buffer, size_t bufferSize ) const
 	throw( CouldNotEncode )
 {
-	// TODO fill me out
-	return 0;
+	// the standard encoding: 8 bytes, most significant first
+	if( buffer == NULL || bufferSize < 8 )
+		throw CouldNotEncode( L"Buffer too small to encode a 64 bit time" );
+
+	double value = getInterval();
+	unsigned long long bits = 0;
+	memcpy( &bits, &value, 8 );
+	unsigned char* bytes = (unsigned char*)buffer;
+	for( int i = 7; i >= 0; i-- )
+	{
+		bytes[i] = (unsigned char)(bits & 0xFF);
+		bits >>= 8;
+	}
+
+	return 8;
 }
 
 // The length of the encoded data
@@ -125,10 +140,10 @@ size_t HLAfloat64Interval::encodedLength() const
 }
 
 // Decode encodedValue into self
-void HLAfloat64Interval::decode( const VariableLengthData& encodedValue )
+void HLAfloat64Interval::decode( const VariableLengthData& encoded )
 	throw( InternalError, CouldNotDecode )
 {
-	// TODO fill me out
+	decode( (void*)encoded.data(), encoded.size() );
 }
 
 // Decode encodedValue into self
@@ -136,7 +151,17 @@ void HLAfloat64Interval::decode( const VariableLengthData& encodedValue )
 void HLAfloat64Interval::decode( void* buffer, size_t bufferSize )
 	throw( InternalError, CouldNotDecode )
 {
-	// TODO fill me out
+	if( buffer == NULL || bufferSize < 8 )
+		throw CouldNotDecode( L"Expected the 8 bytes of a 64 bit time" );
+
+	const unsigned char* bytes = (const unsigned char*)buffer;
+	unsigned long long bits = 0;
+	for( int i = 0; i < 8; i++ )
+		bits = (bits << 8) | bytes[i];
+
+	double value = 0.0;
+	memcpy( &value, &bits, 8 );
+	setInterval( value );
 }
 
 // Diagnostic string representation of time

@@ -205,7 +205,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_initiateFederateSave__ILja
 		return;
 
 	wstring cLabel = JniUtils::toWideString( jnienv, label );
-	javarti->fedamb->initiateFederateSave( cLabel, HLAfloat64Time(doubleTime) );
+	javarti->fedamb->initiateFederateSave( cLabel, *javarti->makeTime(doubleTime) );
 }
 
 /*
@@ -226,7 +226,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_initiateFederateSave__ILja
 		return;
 	
 	wstring cLabel = JniUtils::toWideString( jnienv, label );
-	javarti->fedamb->initiateFederateSave( cLabel, HLAinteger64Time(longTime) );
+	javarti->fedamb->initiateFederateSave( cLabel, *javarti->makeTime(longTime) );
 }
 
 
@@ -749,7 +749,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_reflectAttributeValues__II
 	                                         JniUtils::toTag(jnienv,tag),
 	                                         JniUtils::toOrder(sentOrdering),
 	                                         JniUtils::toTransport(transport),
-	                                         HLAfloat64Time(doubleTime),
+	                                         *javarti->makeTime(doubleTime),
 	                                         JniUtils::toOrder(receivedOrdering),
 	                                         supplemental );
 }
@@ -795,7 +795,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_reflectAttributeValues__II
 	                                         JniUtils::toTag(jnienv,tag),
 	                                         JniUtils::toOrder(sentOrdering),
 	                                         JniUtils::toTransport(transport),
-	                                         HLAinteger64Time(longTime),
+	                                         *javarti->makeTime(longTime),
 	                                         JniUtils::toOrder(receivedOrdering),
 	                                         supplemental );
 }
@@ -842,7 +842,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_reflectAttributeValues__II
 	                                         JniUtils::toTag(jnienv,tag),
 	                                         JniUtils::toOrder(sentOrdering),
 	                                         JniUtils::toTransport(transport),
-	                                         HLAfloat64Time(doubleTime),
+	                                         *javarti->makeTime(doubleTime),
 	                                         JniUtils::toOrder(receivedOrdering),
 	                                         JniUtils::toRetractionHandle(retractionHandle),
 	                                         supplemental );
@@ -890,7 +890,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_reflectAttributeValues__II
 	                                         JniUtils::toTag(jnienv,tag),
 	                                         JniUtils::toOrder(sentOrdering),
 	                                         JniUtils::toTransport(transport),
-	                                         HLAinteger64Time(longTime),
+	                                         *javarti->makeTime(longTime),
 	                                         JniUtils::toOrder(receivedOrdering),
 	                                         JniUtils::toRetractionHandle(retractionHandle),
 	                                         supplemental );
@@ -979,7 +979,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_receiveInteraction__II_3I_
 	                                     JniUtils::toTag(jnienv,tag),
 	                                     JniUtils::toOrder(sentOrdering),
 	                                     JniUtils::toTransport(transport),
-	                                     HLAfloat64Time(doubleTime),
+	                                     *javarti->makeTime(doubleTime),
 	                                     JniUtils::toOrder(receiveOrdering),
 	                                     supplemental );
 }
@@ -1025,7 +1025,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_receiveInteraction__II_3I_
 	                                     JniUtils::toTag(jnienv,tag),
 	                                     JniUtils::toOrder(sentOrdering),
 	                                     JniUtils::toTransport(transport),
-	                                     HLAinteger64Time(longTime),
+	                                     *javarti->makeTime(longTime),
 	                                     JniUtils::toOrder(receiveOrdering),
 	                                     supplemental );
 }
@@ -1071,7 +1071,7 @@ JNIEXPORT void JNICALL Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_rec
 	                                     JniUtils::toTag(jnienv,tag),
 	                                     JniUtils::toOrder(sentOrdering),
 	                                     JniUtils::toTransport(transport),
-	                                     HLAfloat64Time(doubleTime),
+	                                     *javarti->makeTime(doubleTime),
 	                                     JniUtils::toOrder(receiveOrdering),
 	                                     JniUtils::toRetractionHandle(retractionHandle),
 	                                     supplemental );
@@ -1117,7 +1117,7 @@ JNIEXPORT void JNICALL Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_rec
 	                                     JniUtils::toTag(jnienv,tag),
 	                                     JniUtils::toOrder(sentOrdering),
 	                                     JniUtils::toTransport(transport),
-	                                     HLAinteger64Time(longTime),
+	                                     *javarti->makeTime(longTime),
 	                                     JniUtils::toOrder(receiveOrdering),
 	                                     JniUtils::toRetractionHandle(retractionHandle),
 	                                     supplemental );
@@ -1172,7 +1172,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_removeObjectInstance__II_3
 	javarti->fedamb->removeObjectInstance( JniUtils::toObjectHandle(objectHandle),
 	                                       JniUtils::toTag(jnienv,tag),
 	                                       JniUtils::toOrder(sentOrdering),
-	                                       HLAfloat64Time(doubleTime),
+	                                       *javarti->makeTime(doubleTime),
 	                                       JniUtils::toOrder(receiveOrdering),
 	                                       JniUtils::toRemoveSupplement(producingFederate) );
 }
@@ -1201,7 +1201,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_removeObjectInstance__II_3
 	javarti->fedamb->removeObjectInstance( JniUtils::toObjectHandle(objectHandle),
 	                                       JniUtils::toTag(jnienv,tag),
 	                                       JniUtils::toOrder(sentOrdering),
-	                                       HLAinteger64Time(longTime),
+	                                       *javarti->makeTime(longTime),
 	                                       JniUtils::toOrder(receiveOrdering),
 	                                       JniUtils::toRemoveSupplement(producingFederate) );
 }
@@ -1231,7 +1231,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_removeObjectInstance__II_3
 	javarti->fedamb->removeObjectInstance( JniUtils::toObjectHandle(objectHandle),
 	                                       JniUtils::toTag(jnienv,tag),
 	                                       JniUtils::toOrder(sentOrdering),
-	                                       HLAfloat64Time(doubleTime),
+	                                       *javarti->makeTime(doubleTime),
 	                                       JniUtils::toOrder(receiveOrdering),
 	                                       JniUtils::toRetractionHandle(retractionHandle),
 	                                       JniUtils::toRemoveSupplement(producingFederate) );
@@ -1262,7 +1262,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_removeObjectInstance__II_3
 	javarti->fedamb->removeObjectInstance( JniUtils::toObjectHandle(objectHandle),
 	                                       JniUtils::toTag(jnienv,tag),
 	                                       JniUtils::toOrder(sentOrdering),
-	                                       HLAinteger64Time(longTime),
+	                                       *javarti->makeTime(longTime),
 	                                       JniUtils::toOrder(receiveOrdering),
 	                                       JniUtils::toRetractionHandle(retractionHandle),
 	                                       JniUtils::toRemoveSupplement(producingFederate) );
@@ -1716,7 +1716,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_timeRegulationEnabled__ID
 	if( javarti == NULL )
 		return;
 	
-	javarti->fedamb->timeRegulationEnabled( HLAfloat64Time(doubleTime) );
+	javarti->fedamb->timeRegulationEnabled( *javarti->makeTime(doubleTime) );
 }
 
 /*
@@ -1735,7 +1735,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_timeRegulationEnabled__IJ
 	if( javarti == NULL )
 		return;
 	
-	javarti->fedamb->timeRegulationEnabled( HLAinteger64Time(longTime) );
+	javarti->fedamb->timeRegulationEnabled( *javarti->makeTime(longTime) );
 }
 
 /*
@@ -1754,7 +1754,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_timeConstrainedEnabled__ID
 	if( javarti == NULL )
 		return;
 	
-	javarti->fedamb->timeConstrainedEnabled( HLAfloat64Time(doubleTime) );
+	javarti->fedamb->timeConstrainedEnabled( *javarti->makeTime(doubleTime) );
 }
 
 /*
@@ -1773,7 +1773,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_timeConstrainedEnabled__IJ
 	if( javarti == NULL )
 		return;
 	
-	javarti->fedamb->timeConstrainedEnabled( HLAinteger64Time(longTime) );
+	javarti->fedamb->timeConstrainedEnabled( *javarti->makeTime(longTime) );
 }
 
 /*
@@ -1792,7 +1792,7 @@ Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_timeAdvanceGrant__ID
 	if( javarti == NULL )
 		return;
 	
-	javarti->fedamb->timeAdvanceGrant( HLAfloat64Time(doubleTime) );
+	javarti->fedamb->timeAdvanceGrant( *javarti->makeTime(doubleTime) );
 }
 /*
  * Class:     org_portico_impl_cpp1516e_FederateAmbassadorLink
@@ -1809,7 +1809,7 @@ JNIEXPORT void JNICALL Java_org_portico_impl_cpp1516e_FederateAmbassadorLink_tim
 	if( javarti == NULL )
 		return;
 	
-	javarti->fedamb->timeAdvanceGrant( HLAinteger64Time(longTime) );
+	javarti->fedamb->timeAdvanceGrant( *javarti->makeTime(longTime) );
 }
 
 /*

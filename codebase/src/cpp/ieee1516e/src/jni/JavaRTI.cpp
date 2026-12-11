@@ -15,6 +15,8 @@
 #include "jni/JavaRTI.h"
 #include "utils/ExceptionHacks.h"
 #include "utils/StringUtils.h"
+#include "jni/TimeLibrary.h"
+#include <cstring>
 
 PORTICO1516E_NS_START
 
@@ -137,6 +139,92 @@ void JavaRTI::pushException( string exceptionName, string reason )
 	// store the new information
 	this->eName.assign( exceptionName );
 	this->eReason.assign( reason );
+}
+
+std::auto_ptr<LogicalTimeFactory> JavaRTI::makeTimeFactory()
+{
+	try
+	{
+		// first the time library of the process, which the federate may have replaced...
+		std::auto_ptr<LogicalTimeFactory> factory =
+			makeFactoryFromTimeLibrary( this->timeImplementation );
+		if( factory.get() != NULL )
+			return factory;
+
+		// ...then our own factories
+		factory = HLAlogicalTimeFactoryFactory::makeLogicalTimeFactory( this->timeImplementation );
+		if( factory.get() != NULL )
+			return factory;
+	}
+	catch( ... )
+	{
+		logger->warn( "No logical time factory for [%ls], using HLAfloat64Time",
+		              this->timeImplementation.c_str() );
+	}
+
+	return std::auto_ptr<LogicalTimeFactory>( new HLAfloat64TimeFactory() );
+}
+
+// put the 8 bytes of the value in network order, which is how the standard times are encoded
+static VariableLengthData encodeBigEndian( unsigned long long bits )
+{
+	char buffer[8];
+	for( int i = 7; i >= 0; i-- )
+	{
+		buffer[i] = (char)(bits & 0xFF);
+		bits >>= 8;
+	}
+
+	return VariableLengthData( buffer, 8 );
+}
+
+std::auto_ptr<LogicalTime> JavaRTI::makeTime( jdouble value )
+{
+	try
+	{
+		std::auto_ptr<LogicalTimeFactory> factory = makeTimeFactory();
+		unsigned long long bits = 0;
+		if( factory->getName().find(L"nteger") != std::wstring::npos )
+			bits = (unsigned long long)(long long)value;
+		else
+			memcpy( &bits, &value, 8 );
+
+		std::auto_ptr<LogicalTime> time = factory->decodeLogicalTime( encodeBigEndian(bits) );
+		if( time.get() != NULL )
+			return time;
+	}
+	catch( ... )
+	{
+		logger->warn( "Could not build a logical time of type [%ls], using HLAfloat64Time",
+		              timeImplementation.c_str() );
+	}
+
+	return std::auto_ptr<LogicalTime>( new HLAfloat64Time(value) );
+}
+
+std::auto_ptr<LogicalTime> JavaRTI::makeTime( jlong value )
+{
+	try
+	{
+		std::auto_ptr<LogicalTimeFactory> factory = makeTimeFactory();
+		unsigned long long bits = (unsigned long long)value;
+		if( factory->getName().find(L"nteger") == std::wstring::npos )
+		{
+			double asDouble = (double)value;
+			memcpy( &bits, &asDouble, 8 );
+		}
+
+		std::auto_ptr<LogicalTime> time = factory->decodeLogicalTime( encodeBigEndian(bits) );
+		if( time.get() != NULL )
+			return time;
+	}
+	catch( ... )
+	{
+		logger->warn( "Could not build a logical time of type [%ls], using HLAinteger64Time",
+		              timeImplementation.c_str() );
+	}
+
+	return std::auto_ptr<LogicalTime>( new HLAinteger64Time(value) );
 }
 
 JNIEnv* JavaRTI::getJniEnvironment()

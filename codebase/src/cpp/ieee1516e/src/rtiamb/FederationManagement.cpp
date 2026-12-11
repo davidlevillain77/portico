@@ -101,6 +101,7 @@ void PorticoRtiAmbassador::createFederationExecution( const std::wstring& federa
 	jstring jfederation = JniUtils::fromWideString( jnienv, federationName );
 	jstring jfom = JniUtils::fromWideString( jnienv, fomModule );
 	jstring jtime = JniUtils::fromWideString( jnienv, timeImplementation );
+	this->javarti->timeImplementation = timeImplementation;
 	
 	// call the method
 	jnienv->CallVoidMethod( javarti->jproxy,
@@ -141,6 +142,7 @@ void PorticoRtiAmbassador::createFederationExecution( const std::wstring& federa
 	jstring jfederation = JniUtils::fromWideString( jnienv, federationName );
 	jobjectArray jfoms = JniUtils::fromVector( jnienv, fomModules );
 	jstring jtime = JniUtils::fromWideString( jnienv, timeImplementation );
+	this->javarti->timeImplementation = timeImplementation;
 	
 	// call the method
 	jnienv->CallVoidMethod( javarti->jproxy,
@@ -188,6 +190,7 @@ void PorticoRtiAmbassador::createFederationExecutionWithMIM(
 	jobjectArray jfoms = JniUtils::fromVector( jnienv, fomModules );
 	jstring jmim = JniUtils::fromWideString( jnienv, mimModule );
 	jstring jtime = JniUtils::fromWideString( jnienv, timeImplementation );
+	this->javarti->timeImplementation = timeImplementation;
 	
 	// call the method
 	jnienv->CallVoidMethod( javarti->jproxy,
