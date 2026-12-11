@@ -65,7 +65,7 @@ public class ReflectAttributesCallbackHandler extends LRC1516eCallbackHandler
 
 		// convert the attributes into an appropriate form
 		HLA1516eAttributeHandleValueMap reflected = new HLA1516eAttributeHandleValueMap(attributes);
-		SupplementalInfo supplement = null;//new SupplementalInfo( request.getSourceFederate() );
+		SupplementalInfo supplement = new SupplementalInfo( request.getSourceFederate() );
 		
 		
 		// do the callback

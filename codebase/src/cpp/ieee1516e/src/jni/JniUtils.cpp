@@ -12,6 +12,8 @@
  *   (that goes for your lawyer as well)
  *
  */
+#include <cstring>
+#include <string>
 #include "common.h"
 #include "jni/JniUtils.h"
 #include "jni/Runtime.h"
@@ -469,6 +471,52 @@ MessageRetractionHandle JniUtils::toRetractionHandle( jint handle )
 }
 
 /**
+ * Extract the value of a logical time (or interval) that is not one of Portico's own classes,
+ * using only what the standard interface gives us: its encoded form and its printed form.
+ * The standard encodings of HLAfloat64Time and HLAinteger64Time are 8 bytes, big endian.
+ */
+static jdouble decodeForeignTime( const std::wstring& name,
+                                  const VariableLengthData& encoded,
+                                  const std::wstring& printed ) throw( InvalidLogicalTime )
+{
+	if( encoded.size() == 8 )
+	{
+		const unsigned char* bytes = (const unsigned char*)encoded.data();
+		unsigned long long bits = 0;
+		for( int i = 0; i < 8; i++ )
+			bits = (bits << 8) | bytes[i];
+
+		double asDouble;
+		memcpy( &asDouble, &bits, 8 );
+		double asInteger = (double)(long long)bits;
+
+		bool namedInteger = name.find(L"nteger") != std::wstring::npos ||
+		                    name.find(L"Int") != std::wstring::npos;
+		if( namedInteger )
+			return asInteger;
+
+		// a float that makes no sense as a simulation time is an integer in disguise
+		double magnitude = asDouble < 0 ? -asDouble : asDouble;
+		bool plausible = asDouble == asDouble && (asDouble == 0.0 || (magnitude > 1e-30 && magnitude < 1e30));
+		return plausible ? asDouble : asInteger;
+	}
+
+	// not a standard encoding, see whether it at least prints as a number
+	try
+	{
+		size_t used = 0;
+		double value = std::stod( printed, &used );
+		if( used > 0 )
+			return value;
+	}
+	catch( std::exception& )
+	{
+	}
+
+throw InvalidLogicalTime( L"Portico could not read the value of the given logical time, of type " + name );
+}
+
+/**
  * Converts the provided logical time into a jdouble for transmission over the JNI boundary.
  * This method will try and cast the type to a HLAfloat64Time, followed by a HLAinteger64Time
  * in order to extract the underlying value. If the provided logical time isn't one of these
@@ -486,9 +534,9 @@ jdouble JniUtils::fromTime( const LogicalTime& time ) throw( InvalidLogicalTime 
 	}
 	else
 	{
-		JniUtils::logger->error( "Conversion failure [time]: Received unknown time type: %ls",
-		                         time.implementationName().c_str() );
-		throw InvalidLogicalTime( L"Portico only supports HLAfloat64Time and HLAinteger64Time" );
+		// Some other implementation of the standard interface (the federate's own class, or
+		// one from another vendor's library). Go through what the interface itself offers.
+		return decodeForeignTime( time.implementationName(), time.encode(), time.toString() );
 	}
 }
 
@@ -511,9 +559,16 @@ jdouble JniUtils::fromInterval( const LogicalTimeInterval& interval )
 	}
 	else
 	{
-		JniUtils::logger->error( "Conversion failure [interval]: Received unknown type: %ls",
-		                         interval.implementationName().c_str() );
-		throw InvalidLookahead( L"Portico only supports HLAfloat64Interval and HLAinteger64Interval" );
+		try
+		{
+			return decodeForeignTime( interval.implementationName(),
+			                          interval.encode(),
+			                          interval.toString() );
+		}
+		catch( InvalidLogicalTime& )
+		{
+			throw InvalidLookahead( L"Portico could not read the value of the given interval" );
+		}
 	}
 }
 

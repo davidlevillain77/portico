@@ -58,7 +58,7 @@ public class RemoveObjectCallbackHandler extends LRC1516eCallbackHandler
 		byte[] tag = request.getTag();
 		
 		// generate the supplemental information
-		SupplementalInfo supplement = null;//new SupplementalInfo( request.getSourceFederate() );
+		SupplementalInfo supplement = new SupplementalInfo( request.getSourceFederate() );
 
 		// do the callback
 		if( request.isTimestamped() )

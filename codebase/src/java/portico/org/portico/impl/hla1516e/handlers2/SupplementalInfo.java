@@ -76,7 +76,7 @@ public class SupplementalInfo implements FederateAmbassador.SupplementalReceiveI
 	
 	public boolean hasProducingFederate()
 	{
-		return this.producingFederate == null;
+		return this.producingFederate != null;
 	}
 
 	public RegionHandleSet getSentRegions()
@@ -91,7 +91,7 @@ public class SupplementalInfo implements FederateAmbassador.SupplementalReceiveI
 
 	public boolean hasSentRegions()
 	{
-		return this.sentRegions == null;
+		return this.sentRegions != null && this.sentRegions.isEmpty() == false;
 	}
 
 	@Override

@@ -116,7 +116,9 @@ public class NetworkUtils
 		}
 		catch( NoSuchElementException no )
 		{
-			throw new JRTIinternalError( "Cannot find an address for setting: "+name );
+			// A machine with no network of that kind (a laptop that is offline, a container)
+			// must still be able to run a federation on itself, so settle for loopback.
+			return InetAddress.getLoopbackAddress();
 		}
 		
 		// Try a direct name match
