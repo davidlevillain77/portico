@@ -460,7 +460,11 @@ public class Federation
 	public final void queueDataMessage( PorticoMessage message, RtiConnection sender )
 	{
 		// Reflect data message into the message sink so that the Mom Handlers can get a go at it
-		this.incomingSink.process( new MessageContext(message) );
+		// (federation state is not thread safe, so this takes the same lock as control requests)
+		synchronized( this )
+		{
+			this.incomingSink.process( new MessageContext(message) );
+		}
 		
 		for( RtiConnection connection : federateConnections )
 		{

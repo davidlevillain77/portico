@@ -577,6 +577,33 @@ public class ProvideUpdateTest extends Abstract1516eTest
 		}
 	}
 
+	//////////////////////////////////////////////////////////
+	// TEST: testLateSubscriberTriggersProvideUpdate()      //
+	//////////////////////////////////////////////////////////
+	/**
+	 * A federate that subscribes after an object was registered has missed all the updates
+	 * sent so far. The RTI should ask the owner to provide the current values for it.
+	 */
+	@Test
+	public void testLateSubscriberTriggersProvideUpdate()
+	{
+		TestFederate lateFederate = new TestFederate( "lateFederate", this );
+		lateFederate.quickJoin();
+		try
+		{
+			lateFederate.quickSubscribe( aHandle, aaHandle, abHandle );
+			lateFederate.fedamb.waitForDiscovery( oHandle );
+
+			Set<Integer> requested = defaultFederate.fedamb.waitForProvideRequest( oHandle );
+			Assert.assertTrue( requested.contains(aaHandle), "Missing attribute aa in provide request" );
+			Assert.assertTrue( requested.contains(abHandle), "Missing attribute ab in provide request" );
+		}
+		finally
+		{
+			lateFederate.quickResign();
+		}
+	}
+
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------

@@ -14,6 +14,8 @@
  */
 package org.portico2.rti.services.pubsub.incoming;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -28,6 +30,8 @@ import org.portico2.common.services.object.msg.DiscoverObject;
 import org.portico2.common.services.pubsub.msg.SubscribeObjectClass;
 import org.portico2.rti.federation.Federate;
 import org.portico2.rti.services.RTIMessageHandler;
+import org.portico2.common.services.object.msg.RequestObjectUpdate;
+import org.portico2.rti.services.object.data.RACInstance;
 import org.portico2.rti.services.object.data.ROCInstance;
 
 public class SubscribeObjectClassHandler extends RTIMessageHandler
@@ -35,6 +39,13 @@ public class SubscribeObjectClassHandler extends RTIMessageHandler
 	//----------------------------------------------------------
 	//                    STATIC VARIABLES
 	//----------------------------------------------------------
+
+	/**
+	 * When a federate discovers an object that already exists, should the RTI ask the owners
+	 * to provide its current attribute values? On unless -Dportico.rti.autoprovide=false.
+	 */
+	private static final boolean AUTO_PROVIDE =
+		!"false".equalsIgnoreCase( System.getProperty("portico.rti.autoprovide","true") );
 
 	//----------------------------------------------------------
 	//                   INSTANCE VARIABLES
@@ -123,6 +134,11 @@ public class SubscribeObjectClassHandler extends RTIMessageHandler
 			momManager.objectDiscovered( federateHandle, instance );
 			
 			super.queueUnicast( discover, federateHandle );
+
+			// The subscriber has missed every update sent before now, so ask the owners
+			// to provide the current values (the HLA "auto provide" switch)
+			if( AUTO_PROVIDE )
+				requestCurrentValues( instance, attributes, federateHandle );
 			if( logger.isDebugEnabled() )
 			{
 				logger.debug( "Queued Discover callback. Federate [%s] discovered instance [%s] (type=%s, discoveredAs=%s)",
@@ -134,6 +150,34 @@ public class SubscribeObjectClassHandler extends RTIMessageHandler
 		}
 	}
 	
+	/**
+	 * Ask the owners of the given attributes of the instance to provide their current values.
+	 * Attributes that nobody owns, that the RTI itself maintains or that belong to the newly
+	 * subscribed federate are left alone.
+	 */
+	private void requestCurrentValues( ROCInstance instance, Set<Integer> attributes, int subscriber )
+	{
+		Map<Integer,HashSet<Integer>> owners = new HashMap<>();
+		for( int attributeHandle : attributes )
+		{
+			RACInstance attribute = instance.getAttribute( attributeHandle );
+			if( attribute == null )
+				continue;
+
+			int owner = attribute.getOwner();
+			if( owner == subscriber || federation.containsFederate(owner) == false )
+				continue;
+
+			owners.computeIfAbsent( owner, key -> new HashSet<Integer>() ).add( attributeHandle );
+		}
+
+		for( Map.Entry<Integer,HashSet<Integer>> entry : owners.entrySet() )
+		{
+			RequestObjectUpdate request = new RequestObjectUpdate( instance.getHandle(), entry.getValue() );
+			super.queueUnicast( request, entry.getKey() );
+		}
+	}
+
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------
