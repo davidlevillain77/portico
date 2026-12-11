@@ -34,7 +34,7 @@ public class RtiConfiguration
 	//----------------------------------------------------------
 
 	/** Default port for the RTI status web page */
-	public static final int DEFAULT_HTTP_PORT = 8989;
+	public static final int DEFAULT_HTTP_PORT = 52296;
 
 	//----------------------------------------------------------
 	//                   INSTANCE VARIABLES

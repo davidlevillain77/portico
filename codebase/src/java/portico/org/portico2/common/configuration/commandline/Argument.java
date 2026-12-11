@@ -28,7 +28,7 @@ public enum Argument
 	RtiHome    ( "rtihome",     "rti.home",  "[file]",   "Path to RTI_HOME diretory (default: ./" ),
 
 	// Status Page
-	HttpPort   ( "http-port",   "rti.http.port",    "[port]",    "Port of the RTI status web page, 0 to turn it off (default: 8989)" ),
+	HttpPort   ( "http-port",   "rti.http.port",    "[port]",    "Port of the RTI status web page, 0 to turn it off (default: 52296)" ),
 	HttpAddress( "http-address","rti.http.address", "[address]", "Address the status web page listens on (default: all)" ),
 	
 	// Logging Configuration
