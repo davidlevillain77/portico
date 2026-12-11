@@ -30,6 +30,7 @@ import org.portico.lrc.compat.JInconsistentFDD;
 import org.portico.lrc.compat.JRTIinternalError;
 import org.portico.lrc.model.datatype.DatatypeHelpers;
 import org.portico.lrc.model.datatype.IDatatype;
+import org.portico.lrc.model.datatype.linker.DatatypePlaceholder;
 import org.portico.lrc.model.datatype.linker.Linker;
 import org.portico.lrc.model.datatype.linker.LinkerException;
 
@@ -265,7 +266,12 @@ public class ModelMerger
 				IDatatype type = attribute.getDatatype();
 				IDatatype baseAttributeType = model.getDatatype( type.getName() );
 				if( baseAttributeType == null )
-					throw new IllegalStateException( "extension attribute datatype not in base model" );
+				{
+					// The type is defined by a module that has not been merged yet (or by the
+					// standard MIM, which is added at the end). Leave a placeholder that gets
+					// resolved, or reported as undefined, once everything has been merged.
+					baseAttributeType = new DatatypePlaceholder( type.getName() );
+				}
 				
 				ACMetadata newAttribute = new ACMetadata( attribute.getName(),
 				                                          baseAttributeType,
@@ -334,7 +340,12 @@ public class ModelMerger
 			IDatatype type = attribute.getDatatype();
 			IDatatype baseAttributeType = model.getDatatype( type.getName() );
 			if( baseAttributeType == null )
-				throw new IllegalStateException( "extension attribute datatype not in base model" );
+			{
+				// The type is defined by a module that has not been merged yet (or by the
+				// standard MIM, which is added at the end). Leave a placeholder that gets
+				// resolved, or reported as undefined, once everything has been merged.
+				baseAttributeType = new DatatypePlaceholder( type.getName() );
+			}
 			
 			ACMetadata newAttribute = new ACMetadata( attribute.getName(), 
 			                                          baseAttributeType, 
@@ -403,7 +414,12 @@ public class ModelMerger
 				IDatatype type = parameter.getDatatype();
 				IDatatype baseParameterType = model.getDatatype( type.getName() );
 				if( baseParameterType == null )
-					throw new IllegalStateException( "extension parameter datatype not in base model" );
+				{
+					// The type is defined by a module that has not been merged yet (or by the
+					// standard MIM, which is added at the end). Leave a placeholder that gets
+					// resolved, or reported as undefined, once everything has been merged.
+					baseParameterType = new DatatypePlaceholder( type.getName() );
+				}
 				
 				PCMetadata newParameter = new PCMetadata( parameter.getName(),
 				                                          baseParameterType,
@@ -470,7 +486,12 @@ public class ModelMerger
 			IDatatype type = parameter.getDatatype();
 			IDatatype baseParameterType = model.getDatatype( type.getName() );
 			if( baseParameterType == null )
-				throw new IllegalStateException( "extension parameter datatype not in base model" );
+			{
+				// The type is defined by a module that has not been merged yet (or by the
+				// standard MIM, which is added at the end). Leave a placeholder that gets
+				// resolved, or reported as undefined, once everything has been merged.
+				baseParameterType = new DatatypePlaceholder( type.getName() );
+			}
 			
 			PCMetadata newParameter = new PCMetadata( parameter.getName(),
 			                                          baseParameterType,
