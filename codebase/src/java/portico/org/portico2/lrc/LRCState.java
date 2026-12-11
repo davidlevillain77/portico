@@ -256,6 +256,10 @@ public class LRCState
 	 */
 	public void checkValidTime( double time ) throws JInvalidFederationTime
 	{
+		// only a regulating federate sends timestamp-ordered messages
+		if( timeStatus.isRegulating() == false )
+			return;
+
 		// check that the time is greater than or equal to the current LBTS of this federate
 		if( time < getFederateLbts() )
 		{
@@ -438,9 +442,18 @@ public class LRCState
 		return timeStatus.getLookahead();
 	}
 
+	/**
+	 * The earliest timestamp the federate may put on a TSO message: its time plus its
+	 * lookahead. While a time advance request is pending the federate has committed to the
+	 * time it asked for, except for a next message request, which may be granted earlier.
+	 */
 	public double getFederateLbts()
 	{
-		return timeStatus.getLbts();
+		double time = timeStatus.getCurrentTime();
+		if( timeStatus.isInAdvancingState() && timeStatus.nextMessage == false )
+			time = Math.max( time, timeStatus.getRequestedTime() );
+
+		return time + timeStatus.getLookahead();
 	}
 	
 	public boolean isRegulating()

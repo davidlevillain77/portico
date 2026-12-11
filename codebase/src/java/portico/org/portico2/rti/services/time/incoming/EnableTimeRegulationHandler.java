@@ -135,6 +135,8 @@ public class EnableTimeRegulationHandler extends RTIMessageHandler
 		// let anybody watching the MOM object of the federate know
 		momManager.federateAttributesChanged( federate, "HLAtimeRegulating", "HLAtimeConstrained", "HLAasynchronousDelivery", "HLAtimeManagerState", "HLAlogicalTime", "HLAlookahead" );
 
+		// this changes who waits for whom, so look at the pending advances again
+		federation.issueTimeAdvances();
 		context.success( newTime );
 	}
 

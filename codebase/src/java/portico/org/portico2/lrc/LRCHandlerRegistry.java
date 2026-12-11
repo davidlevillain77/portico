@@ -73,6 +73,8 @@ import org.portico2.lrc.services.pubsub.outgoing.UnsubscribeObjectClassHandler;
 import org.portico2.lrc.services.sync.outgoing.AchieveSyncPointHandler;
 import org.portico2.lrc.services.sync.outgoing.RegisterSyncPointHandler;
 import org.portico2.lrc.services.time.incoming.TimeAdvanceGrantHandler;
+import org.portico2.lrc.services.time.incoming.TimeConstrainedEnabledHandler;
+import org.portico2.lrc.services.time.incoming.TimeRegulationEnabledHandler;
 import org.portico2.lrc.services.time.outgoing.DisableAsyncDeliveryHandler;
 import org.portico2.lrc.services.time.outgoing.DisableTimeConstrainedHandler;
 import org.portico2.lrc.services.time.outgoing.DisableTimeRegulationHandler;
@@ -82,6 +84,7 @@ import org.portico2.lrc.services.time.outgoing.EnableTimeRegulationHandler;
 import org.portico2.lrc.services.time.outgoing.FlushQueueRequestHandler;
 import org.portico2.lrc.services.time.outgoing.ModifyLookaheadHandler;
 import org.portico2.lrc.services.time.outgoing.NextEventRequestHandler;
+import org.portico2.lrc.services.time.outgoing.QueryGaltHandler;
 import org.portico2.lrc.services.time.outgoing.TimeAdvanceRequestHandler;
 
 /**
@@ -168,6 +171,7 @@ public class LRCHandlerRegistry
 		out.register( MessageType.ModifyLookahead,        new ModifyLookaheadHandler() );
 		out.register( MessageType.NextEventRequest,       new NextEventRequestHandler() );
 		out.register( MessageType.FlushQueueRequest,      new FlushQueueRequestHandler() );
+		out.register( MessageType.QueryGALT,              new QueryGaltHandler() );
 		
 		// Ownership Management
 		out.register( MessageType.AttributeAcquire,       new AcquireOwnershipHandler() );
@@ -204,7 +208,9 @@ public class LRCHandlerRegistry
 		in.register( MessageType.ReserveObjectNameResult, new ObjectNameReservationCallbackHandler() );
 		
 		// Time Management
+		in.register( MessageType.EnableTimeConstrained,   new TimeConstrainedEnabledHandler() );
 		in.register( MessageType.EnableTimeConstrained,   new TimeConstrainedEnabledCallbackHandler() );
+		in.register( MessageType.EnableTimeRegulation,    new TimeRegulationEnabledHandler() );
 		in.register( MessageType.EnableTimeRegulation,    new TimeRegulationEnabledCallbackHandler() );
 		in.register( MessageType.TimeAdvanceGrant,        new TimeAdvanceGrantHandler() );
 		in.register( MessageType.TimeAdvanceGrant,        new TimeAdvanceGrantCallbackHandler() );

@@ -42,12 +42,16 @@ import org.portico2.rti.services.pubsub.incoming.UnsubscribeInteractionClassHand
 import org.portico2.rti.services.pubsub.incoming.UnsubscribeObjectClassHandler;
 import org.portico2.rti.services.sync.incoming.RegisterSyncPointHandler;
 import org.portico2.rti.services.sync.incoming.AchieveSyncPointHandler;
+import org.portico2.rti.services.time.incoming.DisableAsyncDeliveryHandler;
 import org.portico2.rti.services.time.incoming.DisableTimeConstrainedHandler;
 import org.portico2.rti.services.time.incoming.DisableTimeRegulationHandler;
 import org.portico2.rti.services.time.incoming.EnableAsyncDeliveryHandler;
 import org.portico2.rti.services.time.incoming.EnableTimeConstrainedHandler;
 import org.portico2.rti.services.time.incoming.EnableTimeRegulationHandler;
+import org.portico2.rti.services.time.incoming.FlushQueueRequestHandler;
 import org.portico2.rti.services.time.incoming.ModifyLookaheadHandler;
+import org.portico2.rti.services.time.incoming.NextEventRequestHandler;
+import org.portico2.rti.services.time.incoming.QueryGaltHandler;
 import org.portico2.rti.services.time.incoming.TimeAdvanceRequestHandler;
 
 public class RTIHandlerRegistry
@@ -125,7 +129,11 @@ public class RTIHandlerRegistry
 		in.register( MessageType.EnableTimeRegulation,   new EnableTimeRegulationHandler() );
 		in.register( MessageType.DisableTimeRegulation,  new DisableTimeRegulationHandler() );
 		in.register( MessageType.EnableAsynchDelivery,   new EnableAsyncDeliveryHandler() );
+		in.register( MessageType.DisableAsynchDelivery,  new DisableAsyncDeliveryHandler() );
 		in.register( MessageType.TimeAdvanceRequest,     new TimeAdvanceRequestHandler() );
+		in.register( MessageType.NextEventRequest,       new NextEventRequestHandler() );
+		in.register( MessageType.FlushQueueRequest,      new FlushQueueRequestHandler() );
+		in.register( MessageType.QueryGALT,              new QueryGaltHandler() );
 		in.register( MessageType.ModifyLookahead,        new ModifyLookaheadHandler() );
 		
 		// MOM Interaction Handling and Metric Collection

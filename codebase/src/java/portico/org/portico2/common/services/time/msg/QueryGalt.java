@@ -27,10 +27,19 @@ public class QueryGalt extends PorticoMessage
 	//----------------------------------------------------------
 	//                   INSTANCE VARIABLES
 	//----------------------------------------------------------
+	private boolean lits; // ask for the LITS rather than the GALT
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
 	//----------------------------------------------------------
+	public QueryGalt()
+	{
+	}
+
+	public QueryGalt( boolean lits )
+	{
+		this.lits = lits;
+	}
 
 	//----------------------------------------------------------
 	//                    INSTANCE METHODS
@@ -39,6 +48,11 @@ public class QueryGalt extends PorticoMessage
 	public MessageType getType()
 	{
 		return MessageType.QueryGALT;
+	}
+
+	public boolean isLits()
+	{
+		return this.lits;
 	}
 
 	//----------------------------------------------------------

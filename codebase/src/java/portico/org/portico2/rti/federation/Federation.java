@@ -48,6 +48,7 @@ import org.portico2.rti.services.mom.data.FomModule;
 import org.portico2.rti.services.mom.data.MomManager;
 import org.portico2.rti.services.object.data.Repository;
 import org.portico2.rti.services.sync.data.SyncPointManager;
+import org.portico2.common.services.time.msg.TimeAdvanceGrant;
 import org.portico2.rti.services.time.data.TimeManager;
 
 /**
@@ -465,6 +466,33 @@ public class Federation
 	}
 
 	/**
+	 * Grant every pending time advance that can be granted now and tell the federates
+	 * concerned. To be called, with the federation locked, after anything that can let a
+	 * federate move: an advance request, a change of time regulation or lookahead, a federate
+	 * leaving, a TSO message being sent.
+	 */
+	public final void issueTimeAdvances()
+	{
+		for( Map.Entry<Integer,Double> grant : timeManager.grantPossibleAdvances().entrySet() )
+			sendTimeAdvanceGrant( grant.getKey(), grant.getValue(), false );
+	}
+
+	/**
+	 * Tell a federate that it has been granted to the given time.
+	 * 
+	 * @param flush true if this answers a flush queue request
+	 */
+	public final void sendTimeAdvanceGrant( int federateHandle, double time, boolean flush )
+	{
+		TimeAdvanceGrant grant = new TimeAdvanceGrant( time, flush );
+		grant.setSourceFederate( PorticoConstants.RTI_HANDLE );
+		grant.setTargetFederates( federateHandle );
+		queueControlMessage( grant );
+		if( logger.isDebugEnabled() )
+			logger.debug( "ADVANCE granted to federate [%d]: time=%f", federateHandle, time );
+	}
+
+	/**
 	 * Broadcast the given message to all the connections that are linked to this federation except for
 	 * the connection that sent it. Note that we keep one instance of each connection, even if multiple
 	 * federates are using it. As such, if we have 10 federates spread across 3 connections, this will
@@ -491,6 +519,17 @@ public class Federation
 				continue;
 			else
 				connection.sendDataMessage( message );
+		}
+
+		// A TSO message changes what the constrained federates are waiting for. This is done
+		// once the message is on its way, so that a grant it allows cannot overtake it.
+		if( message.isTimestamped() )
+		{
+			synchronized( this )
+			{
+				if( timeManager.tsoMessageSent(message.getSourceFederate(),message.getTimestamp()) )
+					issueTimeAdvances();
+			}
 		}
 	}
 

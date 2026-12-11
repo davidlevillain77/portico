@@ -4457,8 +4457,12 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		if( response.isError() == false )
 		{
 			// request was fine
-			DoubleTime time = new DoubleTime( (Integer)response.getResult() );
-			return new TimeQueryReturn( true, time );
+			// no bound at all (nobody else is regulating) is reported as "not valid"
+			double galt = ((Number)response.getResult()).doubleValue();
+			if( galt == Double.MAX_VALUE )
+				return new TimeQueryReturn( false, null );
+			else
+				return new TimeQueryReturn( true, new DoubleTime(galt) );
 		}
 		else
 		{
@@ -4520,8 +4524,15 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		helper.checkSave();
 		helper.checkRestore();
 		
-		DoubleTime time = new DoubleTime( helper.getState().getCurrentTime() );
-		TimeQueryReturn result = new TimeQueryReturn( true, time );
+		// only the RTI knows: it depends on the other federates and on what is on its way to us
+		TimeQueryReturn result = new TimeQueryReturn( false, null );
+		ResponseMessage response = processMessage( new QueryGalt(true) );
+		if( response.isError() == false )
+		{
+			double lits = ((Number)response.getResult()).doubleValue();
+			if( lits != Double.MAX_VALUE )
+				result = new TimeQueryReturn( true, new DoubleTime(lits) );
+		}
 		
 		helper.reportServiceInvocation( "queryLITS", true, result );
 		

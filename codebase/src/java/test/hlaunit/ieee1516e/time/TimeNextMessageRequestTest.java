@@ -14,6 +14,7 @@
  */
 package hlaunit.ieee1516e.time;
 
+import hla.rti1516e.TimeQueryReturn;
 import hla.rti1516e.LogicalTime;
 import hla.rti1516e.LogicalTimeInterval;
 import hla.rti1516e.exceptions.FederateNotExecutionMember;
@@ -26,6 +27,7 @@ import hlaunit.ieee1516e.common.Abstract1516eTest;
 import hlaunit.ieee1516e.common.TestFederate;
 import hlaunit.ieee1516e.common.TypeFactory;
 
+import org.testng.Assert;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -380,6 +382,73 @@ public class TimeNextMessageRequestTest extends Abstract1516eTest
 		constrainedFederate.fedamb.waitForTimeAdvanceTimeout( 10.0 );
 	}
 	
+	/**
+	 * The message a next message request stops at may well be sent after the request was
+	 * made. The grant must then be to that message, not to the requested time.
+	 */
+	@Test
+	public void testNmrStopsAtMessageSentAfterTheRequest()
+	{
+		// take the event that is waiting at time 5.0
+		constrainedFederate.quickNextEventRequest( 10.0 );
+		constrainedFederate.fedamb.waitForTSOInteraction( "InteractionRoot.X" );
+		constrainedFederate.fedamb.waitForTimeAdvance( 5.0 );
+
+		// ask for a lot more: nothing can be granted while the regulating federate, which is
+		// at 5.0 with a lookahead of 5.0, could still send something from 10.0 on
+		constrainedFederate.quickNextEventRequest( 100.0 );
+		constrainedFederate.fedamb.waitForTimeAdvanceTimeout( 100.0 );
+
+		// a new event at 12.0, then the regulating federate moves past it
+		regulatingFederate.quickSend( "InteractionRoot.X", null, null, 12.0 );
+		regulatingFederate.quickAdvanceAndWait( 20.0 );
+
+		// we get the event and are granted to it, not to 100.0
+		constrainedFederate.fedamb.waitForTSOInteraction( "InteractionRoot.X" );
+		constrainedFederate.fedamb.waitForTimeAdvance( 12.0 );
+		constrainedFederate.fedamb.waitForTimeAdvanceTimeout( 100.0 );
+	}
+
+	/**
+	 * The GALT of a federate is what the other regulating federates allow; its LITS also
+	 * takes the TSO messages waiting for it into account.
+	 */
+	@Test
+	public void testQueryGaltAndLits() throws Exception
+	{
+		// the regulating federate is at 5.0 with a lookahead of 5.0
+		TimeQueryReturn galt = constrainedFederate.rtiamb.queryGALT();
+		Assert.assertTrue( galt.timeIsValid, "GALT should be defined" );
+		Assert.assertEquals( TypeFactory.fromTime(galt.time), 10.0 );
+
+		// and an event is waiting at 5.0
+		TimeQueryReturn lits = constrainedFederate.rtiamb.queryLITS();
+		Assert.assertTrue( lits.timeIsValid, "LITS should be defined" );
+		Assert.assertEquals( TypeFactory.fromTime(lits.time), 5.0 );
+
+		// nobody else regulates, so nothing bounds the regulating federate
+		Assert.assertFalse( regulatingFederate.rtiamb.queryGALT().timeIsValid,
+		                    "GALT should not be defined when no other federate regulates" );
+	}
+
+	/**
+	 * A constrained federate can be granted right up to its GALT with the "available" form
+	 * of the request, which a plain request cannot do.
+	 */
+	@Test
+	public void testAdvanceAvailableUpToGalt() throws Exception
+	{
+		// the GALT of the constrained federate is 10.0
+		constrainedFederate.quickAdvanceRequest( 10.0 );
+		constrainedFederate.fedamb.waitForTimeAdvanceTimeout( 10.0 );
+
+		regulatingFederate.quickAdvanceAndWait( 6.0 ); // GALT is now 11.0
+		constrainedFederate.fedamb.waitForTimeAdvance( 10.0 );
+
+		constrainedFederate.rtiamb.timeAdvanceRequestAvailable( TypeFactory.createTime(11.0) );
+		constrainedFederate.fedamb.waitForTimeAdvance( 11.0 );
+	}
+
 	@Test
 	public void testNmrWhenNoTsoEventsAreQueued()
 	{

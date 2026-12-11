@@ -212,16 +212,8 @@ public class ResignFederationHandler extends RTIMessageHandler
 	/** Grant any time advance that only the departed federate was holding back. */
 	private void releaseTimeAdvances()
 	{
-		double federationLbts = timeManager.recalculateLBTS();
-		for( Integer constrained : new ArrayList<>(timeManager.getConstrainedFederates()) )
-		{
-			TimeStatus status = timeManager.getTimeStatus( constrained );
-			if( status == null || status.canAdvance(federationLbts) == false )
-				continue;
-
-			status.advanceFederate();
-			queueUnicast( new TimeAdvanceGrant(status.getRequestedTime()), constrained );
-		}
+		timeManager.recalculateLBTS();
+		federation.issueTimeAdvances();
 	}
 
 	/**

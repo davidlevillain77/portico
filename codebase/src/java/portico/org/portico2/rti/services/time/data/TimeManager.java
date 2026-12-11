@@ -18,8 +18,10 @@ import java.io.ObjectInput;
 import java.io.ObjectOutput;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.portico.lrc.services.saverestore.data.SaveRestoreTarget;
 import org.portico2.common.services.time.data.TAR;
@@ -62,6 +64,8 @@ public class TimeManager implements SaveRestoreTarget
 	private Set<Integer>            regulating;
 	private Set<Integer>            constrained;
 	private double                  lbts;
+	private Map<Integer,TreeSet<Double>> pendingTso; // timestamps of the TSO messages on their
+	                                                 // way to each constrained federate
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -72,6 +76,7 @@ public class TimeManager implements SaveRestoreTarget
 		this.regulating  = new HashSet<Integer>();
 		this.constrained = new HashSet<Integer>();
 		this.lbts        = Double.MAX_VALUE;
+		this.pendingTso  = new HashMap<Integer,TreeSet<Double>>();
 	}
 	
 	//----------------------------------------------------------
@@ -88,31 +93,216 @@ public class TimeManager implements SaveRestoreTarget
 	 */
 	public double recalculateLBTS()
 	{
-		// if there are no regulating federates, reset the LBTS
-		if( this.regulating.size() == 0 )
-		{
-			this.lbts = Double.MAX_VALUE;
-			// the removal of all regulating federates might mean advances are possible for
-			// constrained federates, thus we should return true
-			return this.lbts;
-		}
-			
-		// there are regulating federates, process them for a possible change
-		double lowestLBTS = Double.MAX_VALUE;
+		// refresh what each federate guarantees, which is also what gets reported for it
+		for( Map.Entry<Integer,TimeStatus> entry : timeStatus.entrySet() )
+			entry.getValue().lbts = getOutputBound( entry.getKey() );
+
+		double lowest = Double.MAX_VALUE;
 		for( Integer federateHandle : regulating )
-		{
-			TimeStatus status = timeStatus.get( federateHandle );
-			if( status.lbts < lowestLBTS )
-				lowestLBTS = status.lbts;
-		}
-		
-		// reset the current federation LBTS
-		if( this.lbts != lowestLBTS )
-			this.lbts = lowestLBTS;
-		
+			lowest = Math.min( lowest, timeStatus.get(federateHandle).lbts );
+
+		this.lbts = lowest;
 		return this.lbts;
 	}
-	
+
+	///////////////////////////////////////////////////////////////////////////////////////
+	///////////////////////////////// Time Advancement ////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * The earliest timestamp the federate may still put on a message it sends: its time plus
+	 * its lookahead, where "its time" is the time it has asked to move to while a request is
+	 * pending. For a next message request that is the requested time or the timestamp of the
+	 * first TSO message waiting for the federate, whichever comes first, as that message is
+	 * what the federate will be granted to.
+	 * <p/>
+	 * A message sent later can only lower this to a value that no other federate has been
+	 * allowed to pass: its timestamp is at least the output bound of its sender, which caps
+	 * the GALT of everybody else.
+	 */
+	public double getOutputBound( int federate )
+	{
+		TimeStatus status = timeStatus.get( federate );
+		if( status == null )
+			return Double.MAX_VALUE;
+
+		double time = status.currentTime;
+		if( status.isInAdvancingState() )
+			time = Math.max( time, targetOf(federate,status) );
+
+		return time + status.lookahead;
+	}
+
+	/**
+	 * The Greatest Available Logical Time of a federate: no TSO message with a timestamp
+	 * below it can reach the federate any more. It is the lowest output bound among the
+	 * <i>other</i> regulating federates, and {@link Double#MAX_VALUE} when there is none.
+	 */
+	public double getGALT( int federate )
+	{
+		double galt = Double.MAX_VALUE;
+		for( Integer other : regulating )
+		{
+			if( other != federate )
+				galt = Math.min( galt, getOutputBound(other) );
+		}
+
+		return galt;
+	}
+
+	/**
+	 * The Least Incoming Time Stamp of a federate: the GALT or the timestamp of the first TSO
+	 * message waiting for it, whichever comes first.
+	 */
+	public double getLITS( int federate )
+	{
+		Double first = firstTso( federate );
+		double galt = getGALT( federate );
+		return first == null ? galt : Math.min( galt, first );
+	}
+
+	/** Timestamp of the first TSO message on its way to the federate, null if there is none */
+	private Double firstTso( int federate )
+	{
+		TreeSet<Double> waiting = pendingTso.get( federate );
+		return (waiting == null || waiting.isEmpty()) ? null : waiting.first();
+	}
+
+	/** The time a pending request of the federate would be granted to */
+	private double targetOf( int federate, TimeStatus status )
+	{
+		double target = status.requestedTime;
+		if( status.nextMessage && status.isConstrained() )
+		{
+			Double first = firstTso( federate );
+			if( first != null && first < target )
+				target = first;
+		}
+
+		return Math.max( target, status.currentTime );
+	}
+
+	/**
+	 * Record a request to advance.
+	 * 
+	 * @param nextMessage true for a next message request: the grant then stops at the first
+	 *                    TSO message, should there be one before the requested time
+	 * @param available   true for the "available" forms, which may be granted while messages
+	 *                    with the granted timestamp can still arrive
+	 */
+	public void requestAdvance( int federate, double time, boolean nextMessage, boolean available )
+	{
+		TimeStatus status = timeStatus.get( federate );
+		status.timeAdvanceRequested( time );
+		status.nextMessage = nextMessage;
+		if( available )
+			status.advancing = TAR.AVAILABLE;
+	}
+
+	/**
+	 * Grant every pending request that can be granted now and return them (federate to
+	 * granted time). The state of the granted federates is updated; telling them is up to
+	 * the caller.
+	 * <p/>
+	 * A federate that is not constrained is granted at once. A constrained one is granted
+	 * once nothing can reach it any more with a timestamp at or below the time it would move
+	 * to (below it, for the "available" forms of the requests).
+	 */
+	public Map<Integer,Double> grantPossibleAdvances()
+	{
+		Map<Integer,Double> grants = new LinkedHashMap<Integer,Double>();
+		for( Map.Entry<Integer,TimeStatus> entry : timeStatus.entrySet() )
+		{
+			int federate = entry.getKey();
+			TimeStatus status = entry.getValue();
+			if( status.isInAdvancingState() == false )
+				continue;
+
+			double target = targetOf( federate, status );
+			if( status.isConstrained() )
+			{
+				double galt = getGALT( federate );
+				boolean available = status.advancing == TAR.AVAILABLE;
+				if( available ? target > galt : target >= galt )
+					continue;
+			}
+
+			grant( federate, status, target );
+			grants.put( federate, target );
+		}
+
+		if( grants.isEmpty() == false )
+			recalculateLBTS();
+
+		return grants;
+	}
+
+	/**
+	 * Serve a flush queue request: the federate is given every TSO message it has, whatever
+	 * the timestamp, and is granted at once to the requested time, or to its LITS if that
+	 * comes first.
+	 * 
+	 * @return The time the federate has been moved to
+	 */
+	public double flush( int federate, double time )
+	{
+		TimeStatus status = timeStatus.get( federate );
+		double target = time;
+		if( status.isConstrained() )
+			target = Math.min( target, getLITS(federate) );
+
+		target = Math.max( target, status.currentTime );
+		grant( federate, status, target );
+
+		// everything it was waiting for is handed over with the grant
+		TreeSet<Double> waiting = pendingTso.get( federate );
+		if( waiting != null )
+			waiting.clear();
+
+		recalculateLBTS();
+		return target;
+	}
+
+	private void grant( int federate, TimeStatus status, double time )
+	{
+		status.requestedTime = time;
+		status.advanceFederate( time );
+		status.nextMessage = false;
+
+		// messages up to that time are delivered along with the grant
+		TreeSet<Double> waiting = pendingTso.get( federate );
+		if( waiting != null )
+			waiting.headSet( time, true ).clear();
+	}
+
+	/**
+	 * Note that a regulating federate has sent a TSO message. Every constrained federate may
+	 * receive it, which matters for those that are waiting for their next message.
+	 * 
+	 * @return true if this may allow or change a pending grant
+	 */
+	public boolean tsoMessageSent( int source, double timestamp )
+	{
+		if( isRegulating(source) == false )
+			return false; // the receivers get it receive-ordered
+
+		boolean relevant = false;
+		for( Integer federate : constrained )
+		{
+			if( federate == source )
+				continue;
+
+			TimeStatus status = timeStatus.get( federate );
+			if( timestamp < status.currentTime )
+				continue; // cannot be delivered in order any more, don't hold the federate back
+
+			pendingTso.computeIfAbsent( federate, key -> new TreeSet<Double>() ).add( timestamp );
+			if( status.nextMessage && status.isInAdvancingState() )
+				relevant = true;
+		}
+
+		return relevant;
+	}
+
 	/**
 	 * Advances the {@link TimeStatus} of the given federate to the value it requested using
 	 * {@link TimeStatus#advanceFederate(double)}.
@@ -331,6 +521,7 @@ public class TimeManager implements SaveRestoreTarget
 		timeStatus.get(federate).constrained = TimeStatus.TriState.OFF;
 		// update the cache
 		constrained.remove( federate );
+		pendingTso.remove( federate ); // it now gets everything receive-ordered
 		
 		// this could affect the LBTS, recalculate it
 		recalculateLBTS();
@@ -403,6 +594,7 @@ public class TimeManager implements SaveRestoreTarget
 		timeStatus.remove( federate );
 		regulating.remove( federate );
 		constrained.remove( federate );
+		pendingTso.remove( federate );
 
 		// this could affect the LBTS, recalculate it
 		recalculateLBTS();

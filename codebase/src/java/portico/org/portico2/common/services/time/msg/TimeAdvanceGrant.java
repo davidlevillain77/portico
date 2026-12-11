@@ -36,6 +36,7 @@ public class TimeAdvanceGrant extends PorticoMessage
 	//                   INSTANCE VARIABLES
 	//----------------------------------------------------------
 	private double time;
+	private boolean flush; // grant of a flush queue request: every TSO message goes with it
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -44,6 +45,12 @@ public class TimeAdvanceGrant extends PorticoMessage
 	public TimeAdvanceGrant( double time )
 	{
 		setTime( time );
+	}
+
+	public TimeAdvanceGrant( double time, boolean flush )
+	{
+		setTime( time );
+		this.flush = flush;
 	}
 
 	//----------------------------------------------------------
@@ -58,6 +65,12 @@ public class TimeAdvanceGrant extends PorticoMessage
 	public double getTime()
 	{
 		return this.time;
+	}
+
+	/** @return true if this answers a flush queue request */
+	public boolean isFlush()
+	{
+		return this.flush;
 	}
 	
 	/**

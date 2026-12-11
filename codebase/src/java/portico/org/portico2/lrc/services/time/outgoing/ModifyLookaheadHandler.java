@@ -77,19 +77,6 @@ public class ModifyLookaheadHandler extends LRCMessageHandler
 			throw new JInvalidLookahead( "Can't modify lookahead to be negative: " + newLookahead );
 		
 		/////////////////////
-		// lookahead check //
-		/////////////////////
-		// I hate 0-lookaheads, and seeing as I'm the supreme overlord of Earth,
-		// I hath declared them banned! However, it is known to me that some of
-		// my subjects are not so loyal, and in an effort to head off any insubordinate
-		// activity, I'll just add a tiny value to all lookaheads that are 0
-		if( newLookahead == 0 )
-		{
-			logger.debug( "Zero-lookahead detected: Adding 10^-9 to lookahead" );
-			logger.debug( "Insubordinate activity will not be permitted!" );
-			newLookahead = Math.pow(10.0,-9.0);
-			request.setLookahead( newLookahead );
-		}
 		
 		// Send it off to the RTI for processings
 		connection.sendControlRequest( context );

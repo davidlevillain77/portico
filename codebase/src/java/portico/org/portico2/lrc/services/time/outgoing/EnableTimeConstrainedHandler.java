@@ -80,7 +80,8 @@ public class EnableTimeConstrainedHandler extends LRCMessageHandler
 			throw context.getErrorResponseException();
 		
 		// Record the status change
-		timeStatus().setConstrained( TimeStatus.TriState.ON );
+		// Stays pending until the federate has been told through the callback, which is
+		// when the incoming handler turns it on
 		
 		// Queue a callback for us
 		lrcState.getQueue().offer( request );

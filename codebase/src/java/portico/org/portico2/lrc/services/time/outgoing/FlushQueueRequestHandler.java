@@ -19,8 +19,8 @@ import java.util.Map;
 import org.portico.lrc.compat.JConfigurationException;
 import org.portico.lrc.compat.JException;
 import org.portico2.common.messaging.MessageContext;
+import org.portico2.common.services.time.data.TimeStatus;
 import org.portico2.common.services.time.msg.FlushQueueRequest;
-import org.portico2.common.services.time.msg.TimeAdvanceRequest;
 import org.portico2.lrc.LRCMessageHandler;
 
 public class FlushQueueRequestHandler extends LRCMessageHandler
@@ -51,8 +51,8 @@ public class FlushQueueRequestHandler extends LRCMessageHandler
 	{
 		FlushQueueRequest request = context.getRequest( FlushQueueRequest.class, this );
 		double maxTime = request.getTime();
-		
-		// basic state validity checks
+
+		// basic validity checks
 		lrcState.checkJoined();               // FederateNotExecutionMemeber
 		lrcState.checkAdvancing();            // TimeAdvanceAlreadyInProgress
 		lrcState.checkTimeRegulation();       // EnableTimeRegulationPending
@@ -60,17 +60,23 @@ public class FlushQueueRequestHandler extends LRCMessageHandler
 		lrcState.checkSave();                 // SaveInProgress
 		lrcState.checkRestore();              // RestoreInProgress
 		lrcState.checkTimeNotInPast(maxTime); // FederationTimeAlreadyPassed
-		
+
 		if( logger.isDebugEnabled() )
 			logger.debug( "REQUEST Flush queue, time threshold="+maxTime );
 
-		// flush the queue
-		double grantTime = lrc.tickFlush( maxTime );
-		
-		// send in a TAR for us to the time the queue is now flushed from
-		TimeAdvanceRequest tar = fill(new TimeAdvanceRequest(grantTime)); // FIXME Need to jump, not wait
-		MessageContext tarContext = new MessageContext( tar );
-		lrc.getOutgoingSink().process( tarContext );
+		// The RTI answers with a grant that carries the "flush" mark: when it reaches our
+		// queue, every TSO message waiting there is released ahead of it, whatever its
+		// timestamp. Nothing is delivered from within this call; as with any other callback,
+		// the federate gets the messages when it next asks for callbacks.
+		TimeStatus ourStatus = timeStatus();
+		ourStatus.timeAdvanceRequested( maxTime );
+
+		connection.sendControlRequest( context );
+		if( context.isErrorResponse() )
+		{
+			ourStatus.advanceGrantCallbackProcessed( ourStatus.getCurrentTime() ); // not advancing
+			throw context.getErrorResponseException();
+		}
 
 		context.success();
 	}

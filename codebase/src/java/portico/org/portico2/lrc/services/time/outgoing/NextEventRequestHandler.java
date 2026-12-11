@@ -18,10 +18,10 @@ import java.util.Map;
 
 import org.portico.lrc.compat.JConfigurationException;
 import org.portico.lrc.compat.JException;
-import org.portico.utils.messaging.PorticoMessage;
+import org.portico.lrc.compat.JFederationTimeAlreadyPassed;
 import org.portico2.common.messaging.MessageContext;
+import org.portico2.common.services.time.data.TimeStatus;
 import org.portico2.common.services.time.msg.NextEventRequest;
-import org.portico2.common.services.time.msg.TimeAdvanceRequest;
 import org.portico2.lrc.LRCMessageHandler;
 
 public class NextEventRequestHandler extends LRCMessageHandler
@@ -50,7 +50,7 @@ public class NextEventRequestHandler extends LRCMessageHandler
 	@Override
 	public void process( MessageContext context ) throws JException
 	{
-		// basic state validity checks
+		// basic validity checks
 		lrcState.checkJoined();          // FederateNotExecutionMemeber
 		lrcState.checkAdvancing();       // TimeAdvanceAlreadyInProgress
 		lrcState.checkTimeRegulation();  // EnableTimeRegulationPending
@@ -60,24 +60,27 @@ public class NextEventRequestHandler extends LRCMessageHandler
 
 		NextEventRequest request = context.getRequest( NextEventRequest.class, this );
 		double time = request.getTime();
-
+		TimeStatus ourStatus = timeStatus();
 		if( logger.isDebugEnabled() )
-			logger.debug( "REQUEST Next event request for ["+moniker()+"]: time="+time );
+			logger.debug( "REQUEST Next message request for ["+moniker()+"]: time="+time );
 
-		// find out the timestamp of the next TSO event and if it is smaller than the requested
-		// time, reset the requested time to be the time of that event
-		PorticoMessage next = lrcState.getQueue().peekTSO();
-		if( next != null && next.getTimestamp() < time )
-			time = next.getTimestamp();
+		if( time < ourStatus.getCurrentTime() )
+			throw new JFederationTimeAlreadyPassed( "Time " + time + " has already passed" );
 
-		// create a time advance request and reprocess it as that
-		// TODO this *is* wrong, but its what v0.8 does so we'll fix it up after porting is done
-		if( request.isNera() )
-			context.setRequest( fill(new TimeAdvanceRequest(time,true)) );
-		else
-			context.setRequest( fill(new TimeAdvanceRequest(time)) );
-		
-		lrc.getOutgoingSink().process( context );
+		// The RTI decides how far we go: it knows which TSO messages are on their way to us,
+		// including those that have not reached our queue yet. Asking for the timestamp at
+		// the head of the local queue, as used to be done here, could skip such a message.
+		ourStatus.timeAdvanceRequested( time );
+		ourStatus.nextMessage = true;
+
+		connection.sendControlRequest( context );
+		if( context.isErrorResponse() )
+		{
+			ourStatus.advanceGrantCallbackProcessed( ourStatus.getCurrentTime() ); // not advancing
+			throw context.getErrorResponseException();
+		}
+
+		context.success();
 	}
 
 	//----------------------------------------------------------

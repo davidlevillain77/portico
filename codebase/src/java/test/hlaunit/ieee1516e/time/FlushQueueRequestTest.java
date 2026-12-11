@@ -142,7 +142,11 @@ public class FlushQueueRequestTest extends Abstract1516eTest
 		interaction = secondFederate.fedamb.waitForTSOInteraction( "InteractionRoot.X" );
 		Assert.assertEquals( interaction.getTimestamp(), 100.0 );
 
-		secondFederate.fedamb.waitForTimeAdvance( 100.0 );
+		// All the messages are handed over, whatever their timestamp, but the federate only
+		// moves as far as is safe: the standard grants the smallest of the requested time, the
+		// GALT (15.0: the regulating federate is at 10.0 with a lookahead of 5.0) and the
+		// smallest timestamp delivered (15.0).
+		secondFederate.fedamb.waitForTimeAdvance( 15.0 );
 		
 		// send an event in the past by the regulating federate
 		defaultFederate.quickSend( "InteractionRoot.X", 50.0 );
@@ -150,21 +154,22 @@ public class FlushQueueRequestTest extends Abstract1516eTest
 	}
 
 	/**
-	 * The flushQueueRequest call instructs the LRC to drain all current messages (RO and TSO)
-	 * up to a specific time, even if this means violating ordering. It then issues a time advance
-	 * for the federate to either the cutoff time or the timestamp of the next TSO even, whichever
-	 * is smaller. This is done without any guarantee that messages with a lower timestamp might
-	 * show up later on (hence the reason this is referred to as optimistic time management).
+	 * The flushQueueRequest call hands the federate every TSO message it has, even those the
+	 * RTI cannot yet guarantee to be in order (hence the reason this is referred to as
+	 * optimistic time management), and grants an advance at once instead of making the
+	 * federate wait.
 	 * <p/>
-	 * As such, if this service is working properly, a constrained federate should be able to
-	 * advance itself beyond the federation LBTS. This method asserts that this is infact true.
+	 * The grant itself stays safe: IEEE 1516.1-2010 (8.12) puts the federate at the smallest of
+	 * the requested time, its GALT and the smallest timestamp delivered. So a constrained
+	 * federate gets its grant immediately, but not beyond what the regulating federates allow.
 	 */
 	@Test
 	public void testFlushQueueRequestAdvancesConstrainedFederate()
 	{
 		// advance the constrained federate
+		// the regulating federate is at 10.0 with a lookahead of 5.0, so the GALT is 15.0
 		secondFederate.quickFlushQueueRequest( 100.0 );
-		secondFederate.fedamb.waitForTimeAdvance( 100.0 );
+		secondFederate.fedamb.waitForTimeAdvance( 15.0 );
 		
 		// try and advance it using normal mechanics now
 		secondFederate.quickAdvanceRequest( 110.0 );

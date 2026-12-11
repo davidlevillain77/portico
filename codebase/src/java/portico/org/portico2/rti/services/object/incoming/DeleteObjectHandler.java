@@ -79,6 +79,9 @@ public class DeleteObjectHandler extends RTIMessageHandler
 				throw new JInvalidFederationTime( "Time [" + time + "] has already passed (lbts:" +
 				                                  timeStatus.getLbts() + ")" );
 			}
+
+			// the constrained federates will get this removal in timestamp order
+			timeManager.tsoMessageSent( sourceFederate, time );
 		}
 		
 		// check that the object exists and that we own it

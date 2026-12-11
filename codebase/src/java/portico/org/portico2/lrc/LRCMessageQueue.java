@@ -30,6 +30,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 import org.portico.utils.messaging.PorticoMessage;
 import org.portico2.common.PorticoConstants;
+import org.portico2.common.services.time.msg.TimeAdvanceGrant;
 import org.portico2.common.messaging.MessageContext;
 import org.portico2.common.services.time.data.TimeStatus;
 
@@ -68,6 +69,7 @@ public class LRCMessageQueue //implements SaveRestoreTarget
 	
 	private BlockingQueue<PorticoMessage> roQueue;
 	private PriorityBlockingQueue<PorticoMessage> tsoQueue;
+	private int grantsQueued; // time advance grants sitting in the TSO queue
 
 	// hla-related properties //
 	private TimeStatus timeStatus;
@@ -144,6 +146,14 @@ public class LRCMessageQueue //implements SaveRestoreTarget
 			}
 			
 			// FIX: PORT-103: If not constrained, store the message RO and remove the timestamp
+			// A grant for somebody else is of no use to us, and must not be mistaken for ours
+			// below, where a queued grant is what releases the TSO messages.
+			if( message instanceof TimeAdvanceGrant &&
+			    message.getTargetFederate() != state.getFederateHandle() )
+			{
+				return true;
+			}
+
 			if( timeStatus.isConstrained() == false )
 			{
 				message.setTimestamp( PorticoConstants.NULL_TIME );
@@ -153,6 +163,12 @@ public class LRCMessageQueue //implements SaveRestoreTarget
 			// check if it is RO or TSO
 			if( message.isTimestamped() )
 			{
+				if( message instanceof TimeAdvanceGrant && ((TimeAdvanceGrant)message).isFlush() )
+					return offerFlushGrant( message );
+
+				if( message.isTimeAdvance() )
+					++this.grantsQueued;
+
 				return this.tsoQueue.offer( message );
 			}
 			else
@@ -239,30 +255,25 @@ public class LRCMessageQueue //implements SaveRestoreTarget
 			////////////////////////////////////////////////////////
 			// no RO messages - check for releasable TSO messages //
 			////////////////////////////////////////////////////////
+			// TSO messages are only released once the RTI has granted an advance that covers
+			// them: the grant is the RTI's word that nothing earlier can still arrive. As the
+			// grant sorts after every message it covers, anything ahead of a queued grant is
+			// good to go. (Releasing on the *requested* time, as used to be done, could hand
+			// over a message before an earlier one had arrived.)
 			PorticoMessage message = this.tsoQueue.peek();
 			if( message != null )
 			{
-				// There is a message at the head of the set, is it of a releasable time?
-				// To be "releasable" its timestamp must be:
-				//   1) less than or equal to the local federate's current or requested time
-				//                           -OR-
-				//   2) a time-advance grant message (which is always inserted into the TSO queue
-				//      behind all other messages of the same time)
 				if( message.isTimeAdvance() )
 				{
-					// it is! release it - we also need to remove it, so we'll poll
+					--this.grantsQueued;
 					return this.tsoQueue.poll();
 				}
-				else if( message.getTimestamp() <= timeStatus.getRequestedTime() )
+				else if( this.grantsQueued > 0 )
 				{
-					// it is! release it - we also need to remove it, so we'll poll
 					return this.tsoQueue.poll();
 				}
 			}
-	
-			//////////////////////////////////////
-			// no messages that can be released //
-			//////////////////////////////////////
+			
 			return null;
 		}
 		finally
@@ -274,6 +285,28 @@ public class LRCMessageQueue //implements SaveRestoreTarget
 			// release the lock
 			lock.unlock();
 		}
+	}
+
+	/**
+	 * Queue the grant that answers a flush queue request. Every TSO message we hold is to be
+	 * delivered before it, whatever its timestamp, so they are all moved (in timestamp order
+	 * and keeping their timestamps) to the queue that is delivered without waiting, with the
+	 * grant right behind them. Must be called with the lock held.
+	 */
+	private boolean offerFlushGrant( PorticoMessage grant )
+	{
+		List<PorticoMessage> held = new ArrayList<PorticoMessage>();
+		PorticoMessage next = this.tsoQueue.poll();
+		while( next != null )
+		{
+			if( next.isTimeAdvance() == false ) // no other grant can be pending anyway
+				held.add( next );
+			next = this.tsoQueue.poll();
+		}
+
+		this.grantsQueued = 0;
+		this.roQueue.addAll( held );
+		return this.roQueue.offer( grant );
 	}
 
 	/**
@@ -527,6 +560,7 @@ public class LRCMessageQueue //implements SaveRestoreTarget
 
 			// clear the tso queue
 			this.tsoQueue.clear();
+			this.grantsQueued = 0;
 		}
 		finally
 		{

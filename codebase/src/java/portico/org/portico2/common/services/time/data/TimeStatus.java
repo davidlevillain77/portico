@@ -47,6 +47,7 @@ public class TimeStatus implements Externalizable
 	public double   lookahead     = 0.0;          // the lookahead value for the federate
 	public double   lbts          = 0.0;          // the federate-lbts (requested time+lookahead)
 	public boolean  asynchronous  = false;        // should "HLA messages" be delivered with TAR?
+	public boolean  nextMessage   = false;        // is the pending request a next message request?
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -135,6 +136,7 @@ public class TimeStatus implements Externalizable
 	public void advanceGrantCallbackProcessed( double newTime )
 	{
 		this.advancing = TAR.NONE;
+		this.nextMessage = false;
 		this.currentTime = newTime;
 		this.requestedTime = newTime;
 	}

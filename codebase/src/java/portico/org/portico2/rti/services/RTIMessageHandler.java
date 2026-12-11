@@ -254,8 +254,7 @@ public abstract class RTIMessageHandler implements IMessageHandler
 	{
 		if( logger.isDebugEnabled() )
 			logger.debug( "Process dummy TimeAdvanceReqeust" );
-		MessageContext context = new MessageContext( new TimeAdvanceRequest() );
-		federation.getIncomingSink().process( context );
+		federation.issueTimeAdvances();
 		//lrcState.getQueue().offer( new TimeAdvanceRequest() );
 	}
 

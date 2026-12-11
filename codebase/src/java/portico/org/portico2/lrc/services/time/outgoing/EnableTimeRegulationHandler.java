@@ -69,29 +69,18 @@ public class EnableTimeRegulationHandler extends LRCMessageHandler
 			logger.debug( "REQUEST Enable time regulation for ["+moniker()+"]: fedtime="+
 			              federateTime+", lookahead="+lookahead );
 		}
-		
-		// check the parameters to validate them
+
+		// are we already regulating?
 		if( timeStatus().isRegulating() )
 			throw new JTimeRegulationAlreadyEnabled();
+
+		// is the requested time or lookahead invalid? (a lookahead of zero is fine: such a
+		// federate has to advance with the "available" forms of the requests)
 		if( federateTime < 0 )
 			throw new JInvalidFederationTime( "time: " + federateTime );
+
 		if( lookahead < 0 )
 			throw new JInvalidLookahead( "lookahead: " + lookahead );
-		
-		/////////////////////
-		// lookahead check //
-		/////////////////////
-		// I hate 0-lookaheads, and seeing as I'm the supreme overlord of Earth,
-		// I hath declared them banned! However, it is known to me that some of
-		// my subjects are not so loyal, and in an effort to head off any insubordinate
-		// activity, I'll just add a tiny value to all lookaheads that are 0
-		if( lookahead == 0 )
-		{
-			logger.debug( "Zero-lookahead detected: Adding 10^-9 to lookahead" );
-			logger.debug( "Insubordinate activity will not be permitted!" );
-			lookahead = Math.pow(10.0,-9.0);
-			request.setLookahead( lookahead );
-		}
 
 		// Update our state and wait for the callback to be processed
 		timeStatus().setRegulating( TimeStatus.TriState.PENDING );
@@ -108,7 +97,8 @@ public class EnableTimeRegulationHandler extends LRCMessageHandler
 		
 		// Record the time status change
 		double newTime = context.getSuccessResultAsDouble();
-		timeStatus().setRegulating( TimeStatus.TriState.ON );
+		// Regulation stays pending until the federate has been told through the callback,
+		// which is when the incoming handler turns it on
 		timeStatus().setCurrentTime( newTime );
 		
 		// Queue the required callback
