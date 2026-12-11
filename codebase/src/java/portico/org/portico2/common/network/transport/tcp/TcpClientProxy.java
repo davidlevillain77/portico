@@ -174,6 +174,7 @@ public class TcpClientProxy implements ITcpChannelListener
 	{
 		// pass up the protocol stack and into the RTI
 		Message message = new Message( payload );
+		message.setOrigin( this ); // so that any response can be routed back to us alone
 		parent.up( message );
 		
 		// We must also loop it around to all the other clients that are attached

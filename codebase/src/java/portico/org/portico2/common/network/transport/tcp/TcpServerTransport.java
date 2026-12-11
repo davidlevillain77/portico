@@ -73,7 +73,7 @@ public class TcpServerTransport extends Transport
 		this.connectionAcceptor = null; // set in startup()
 		
 		// Connected Clients
-		this.clients = new LinkedList<>();
+		this.clients = new java.util.concurrent.CopyOnWriteArrayList<>();
 	}
 
 	//----------------------------------------------------------
@@ -119,6 +119,7 @@ public class TcpServerTransport extends Transport
     		
     		// open the server socket
     		this.serverSocket = new ServerSocket();
+    		this.serverSocket.setReuseAddress( true ); // allow a quick restart of the RTI
     		this.serverSocket.bind( this.socketAddress );
 		}
 		catch( IOException ioex )
@@ -155,6 +156,10 @@ public class TcpServerTransport extends Transport
 			// stop the acceptor and wait for it to wrap up
 			this.connectionAcceptor.interrupt();
 			this.connectionAcceptor.join();
+
+			// drop any clients that are still connected
+			for( TcpClientProxy client : new java.util.ArrayList<>(this.clients) )
+				client.shutdown();
 		}
 		catch( IOException ioex )
 		{
@@ -177,6 +182,15 @@ public class TcpServerTransport extends Transport
 	@Override
 	public void down( Message message )
 	{
+		// Responses only ever go back to the client that sent the request. Request ids are
+		// only unique within a single client, so broadcasting a response would let it be
+		// picked up by any other client that happens to be waiting on the same id.
+		if( message.isResponse() && message.getOrigin() instanceof TcpClientProxy )
+		{
+			((TcpClientProxy)message.getOrigin()).send( message );
+			return;
+		}
+
 		// TODO Optimize me - we should only hand off to those representing certain federate Ids
 
 		// Hand off to all the clients to process

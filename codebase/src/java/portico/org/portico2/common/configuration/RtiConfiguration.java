@@ -103,6 +103,17 @@ public class RtiConfiguration
 	////////////////////////////////////////////////////////////////////////////////////////
 	/// Configuration Parsing Methods   ////////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * Install the connections used when there is no RID file: a TCP server on the default
+	 * port (all interfaces) and the in-process JVM connection.
+	 */
+	protected void applyDefaults()
+	{
+		this.rtiConnections.clear();
+		addConnection( new ConnectionConfiguration("tcp",TransportType.TcpServer) );
+		addConnection( new ConnectionConfiguration("jvm",TransportType.JVM) );
+	}
+
 	protected void parseConfiguration( RID rid, Element rtiElement ) throws JConfigurationException
 	{
 		// Fetch the Network Properties

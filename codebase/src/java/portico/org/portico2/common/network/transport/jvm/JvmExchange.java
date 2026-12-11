@@ -41,7 +41,7 @@ public class JvmExchange
 	//----------------------------------------------------------
 	private JvmExchange()
 	{
-		this.transports = new HashSet<>();
+		this.transports = new java.util.concurrent.CopyOnWriteArraySet<>();
 	}
 
 	//----------------------------------------------------------
@@ -89,7 +89,18 @@ public class JvmExchange
 		// reflect to all other connected JVM transports, skipping ourselves
 		for( JvmTransport temp : transports )
 			if( temp != sender )
-				temp.receive( message );
+				temp.receive( sender, message );
+	}
+
+	/**
+	 * Send the message to a single, specific transport. Used for responses, which must only
+	 * go back to the transport that issued the request.
+	 */
+	protected void sendMessage( JvmTransport sender, JvmTransport target, byte[] message )
+		throws JRTIinternalError
+	{
+		if( transports.contains(target) )
+			target.receive( sender, message );
 	}
 	
 	//----------------------------------------------------------

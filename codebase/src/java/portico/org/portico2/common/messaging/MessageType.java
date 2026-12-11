@@ -65,7 +65,7 @@ public enum MessageType
 	RequestClassUpdate      ( (short)69 ),
 
 	// Save Restore (080-099)
-	SaveRequest             ( (short)86 ),  // Start things off
+	SaveRequest             ( (short)80 ),  // Start things off
 	SaveInitiate            ( (short)81 ),  // Callback -- everyone should start saving
 	SaveBegun               ( (short)82 ),  // Federate has begun its save
 	SaveComplete            ( (short)83 ),  // Federate has completed its safe OK (true/false)

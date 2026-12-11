@@ -94,15 +94,24 @@ public class RID
 			preload( commandline );
 		
 		// Step 2. Parse the RID file
+		//         With no RID file we fall back on a default set of connections
 		if( ridfile != null )
+		{
 			parseRid( ridfile );
+		}
+		else
+		{
+			this.rtiConfiguration.applyDefaults();
+			this.lrcConfiguration.applyDefaults();
+		}
 
 		// Step 3. Override whatever we've loaded with any command line args
 		if( commandline != null )
 			override( commandline );
 		
 		// store the location of teh RID file for later read-only reference
-		this.ridpath = ridfile.getPath();
+		if( ridfile != null )
+			this.ridpath = ridfile.getPath();
 		// FIXME what about rtihome and rtidata???
 		this.commandline = commandline;
 	}

@@ -252,9 +252,10 @@ public class Connection
 	 */
 	public void sendControlRequest( MessageContext context ) throws JRTIinternalError
 	{
-		// FIXME -- REMOVE ME -- Left here on purpose to flag an issue.
+		// Messages that originate in the RTI are one-way. They must go via sendNotification()
 		if( context.getRequest().isAsync() )
-			throw new JRTIinternalError( "Async Messages no longer supported - move to Notificatins" );
+			throw new JRTIinternalError( "RTI-originated messages must be sent as notifications: "+
+			                             context.getRequest().getType() );
 		
 		// Get an ID for the request
 		int requestId = responseCorrelator.register();

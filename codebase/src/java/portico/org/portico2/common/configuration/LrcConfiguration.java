@@ -17,7 +17,9 @@ package org.portico2.common.configuration;
 import java.util.concurrent.TimeUnit;
 
 import org.portico.lrc.compat.JConfigurationException;
+import org.portico2.common.PorticoConstants;
 import org.portico2.common.network.configuration.ConnectionConfiguration;
+import org.portico2.common.network.transport.TransportType;
 import org.portico2.common.utils.XmlUtils;
 import org.w3c.dom.Element;
 
@@ -123,6 +125,32 @@ public class LrcConfiguration
 	////////////////////////////////////////////////////////////////////////////////////////
 	/// Configuration Parsing Methods   ////////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * Install the connection used when there is no RID file. By default a federate connects
+	 * to an RTI over TCP on the local machine and default port. The transport can be changed
+	 * with the system property <code>portico.connection</code> (tcp, jvm or multicast) or
+	 * with {@link PorticoConstants#OVERRIDE_CONNECTION} (used by the unit tests).
+	 */
+	protected void applyDefaults()
+	{
+		String requested = System.getProperty( "portico.connection", PorticoConstants.OVERRIDE_CONNECTION );
+		TransportType transport = TransportType.TcpClient;
+		if( requested != null )
+		{
+			requested = requested.trim().toLowerCase();
+			if( requested.equals("jvm") )
+				transport = TransportType.JVM;
+			else if( requested.equals("multicast") )
+				transport = TransportType.Multicast;
+			else if( requested.equals("tcp") || requested.equals("tcp-client") || requested.equals("unicast") )
+				transport = TransportType.TcpClient;
+			else
+				throw new JConfigurationException( "Unknown connection type (expected tcp, jvm or multicast): "+requested );
+		}
+
+		this.connectionConfiguration = new ConnectionConfiguration( "lrc", transport );
+	}
+
 	protected void parseConfiguration( RID rid, Element lrcElement ) throws JConfigurationException
 	{
 		// Fetch the Network Properties

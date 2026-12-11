@@ -67,7 +67,7 @@
 	<!-- ==================================== -->
 	<!--       Main IEEE-1516e Interface      -->
 	<!-- ==================================== -->
-	<target name="compile" depends="cpp.init" extensionOf="compile">
+	<target name="compile.gcc11" depends="cpp.init" extensionOf="compile">
 		<compile-ieee1516e arch="amd64" build="debug"/>
 		<compile-ieee1516e arch="amd64" build="release"/>
 	</target>

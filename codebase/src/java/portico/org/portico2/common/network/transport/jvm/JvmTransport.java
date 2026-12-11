@@ -92,12 +92,18 @@ public class JvmTransport extends Transport
 	@Override
 	public void down( Message message )
 	{
-		JvmExchange.instance().sendMessage( this, message.getBuffer() );
+		// Responses go only to the transport that sent the request (see TcpServerTransport)
+		if( message.isResponse() && message.getOrigin() instanceof JvmTransport )
+			JvmExchange.instance().sendMessage( this, (JvmTransport)message.getOrigin(), message.getBuffer() );
+		else
+			JvmExchange.instance().sendMessage( this, message.getBuffer() );
 	}
 
-	protected void receive( byte[] message )
+	protected void receive( JvmTransport sender, byte[] buffer )
 	{
-		up( new Message(message) );
+		Message message = new Message( buffer );
+		message.setOrigin( sender );
+		up( message );
 	}
 
 	//----------------------------------------------------------

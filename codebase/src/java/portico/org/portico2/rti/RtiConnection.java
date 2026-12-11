@@ -66,13 +66,18 @@ public class RtiConnection implements IApplicationReceiver
 		this.connection.connect();
 		
 		// 2. Check to see if there is an RTI out there
-		MessageContext context = new MessageContext( new RtiProbe() );
-		sendControlRequest( context );
-		if( context.isSuccessResponse() )
+		//    We only need to do this on shared media. A TCP server would have failed to bind
+		//    its port if another RTI was running, and nobody is connected yet to answer a probe.
+		if( connection.getConfiguration().getTransportConfiguration().getTransportType() != TransportType.TcpServer )
 		{
-			// RTI is present
-			disconnect();
-			throw new JRTIinternalError( "An RTI is already running" );
+			MessageContext context = new MessageContext( new RtiProbe() );
+			sendControlRequest( context );
+			if( context.isSuccessResponse() )
+			{
+				// RTI is present
+				disconnect();
+				throw new JRTIinternalError( "An RTI is already running" );
+			}
 		}
 		
 		// 3. Record that we are up and everything is good
@@ -105,6 +110,15 @@ public class RtiConnection implements IApplicationReceiver
 	public void sendDataMessage( PorticoMessage message ) throws JException
 	{
 		this.connection.sendDataMessage( message );
+	}
+
+	/**
+	 * Send a one-way control message from the RTI to the federates on this connection.
+	 * No response is expected or waited for.
+	 */
+	public void sendNotification( PorticoMessage message ) throws JException
+	{
+		this.connection.sendNotification( message );
 	}
 
 

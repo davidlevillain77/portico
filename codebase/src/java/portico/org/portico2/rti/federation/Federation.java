@@ -513,15 +513,14 @@ public class Federation
 		{
 			// FIXME - Do something smarter about only routing control messages to the connection
 			//         that a target federate resides in
-			MessageContext ctx = new MessageContext( message );
+			// Messages from the RTI to federates are one-way notifications. The RTI does not
+			// block waiting on a response from a federate (which may be slow, or gone).
 			for( RtiConnection connection : federateConnections )
 			{
 				try
 				{
-					connection.sendControlRequest( ctx );
-					if( ctx.isErrorResponse() && ctx.hasResponse() )
-						throw ctx.getErrorResponseException();
-					
+					connection.sendNotification( message );
+
 					if( logger.isTraceEnabled() )
 						logger.trace( "Passed message [%s] to connection [%s]", message.getType(), connection.getName() );
 				}

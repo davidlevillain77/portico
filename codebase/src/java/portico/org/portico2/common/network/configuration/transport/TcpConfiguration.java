@@ -31,7 +31,8 @@ public class TcpConfiguration extends TransportConfiguration
 	public static final String KEY_ADDRESS     = "address";
 	public static final String KEY_PORT        = "port";
 
-	public static final String DEFAULT_ADDRESS = "SITE_LOCAL";
+	public static final String DEFAULT_SERVER_ADDRESS = "0.0.0.0";
+	public static final String DEFAULT_CLIENT_ADDRESS = "LOOPBACK";
 	public static final int    DEFAULT_PORT    = 52295;
 	
 	// Bundling Properties
@@ -70,7 +71,8 @@ public class TcpConfiguration extends TransportConfiguration
 			throw new JConfigurationException( "TCP Configuration must have type of either tcp-client or tcp-server" );
 		
 		this.type    = transportType;
-		this.address = DEFAULT_ADDRESS;
+		// A server listens on every interface by default; a client looks for a local RTI
+		this.address = transportType == TransportType.TcpServer ? DEFAULT_SERVER_ADDRESS : DEFAULT_CLIENT_ADDRESS;
 		this.port    = DEFAULT_PORT;
 		
 		this.recordMetrics = true;

@@ -123,6 +123,7 @@ public class RtiInbox
     					break;
     				case Disconnect:
     					context.success();
+    					break;
     				case CreateFederation:
     					createFederation( context );
     					break;

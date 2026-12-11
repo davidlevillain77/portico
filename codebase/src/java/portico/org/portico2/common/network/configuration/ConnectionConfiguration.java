@@ -51,6 +51,18 @@ public class ConnectionConfiguration
 	{
 		this.name = name;
 		this.enabled = true;
+		this.protocolStackConfiguration = new ProtocolStackConfiguration();
+	}
+
+	/**
+	 * Create a connection configuration for the given transport type using all the default
+	 * settings for that transport and an empty protocol stack. This is what is used when no
+	 * RID file is present.
+	 */
+	public ConnectionConfiguration( String name, TransportType transport )
+	{
+		this( name );
+		this.transportConfiguration = transport.newConfiguration( this );
 	}
 
 	//----------------------------------------------------------

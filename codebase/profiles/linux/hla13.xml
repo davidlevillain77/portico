@@ -69,7 +69,7 @@
 	<!-- ==================================== -->
 	<!--         Main HLA 1.3 Interface       -->
 	<!-- ==================================== -->
-	<target name="compile" depends="cpp.init" extensionOf="compile">
+	<target name="compile.gcc11" depends="cpp.init" extensionOf="compile">
 		<compile-hla13 arch="amd64" build="debug"/>
 		<compile-hla13 arch="amd64" build="release"/>
 	</target>

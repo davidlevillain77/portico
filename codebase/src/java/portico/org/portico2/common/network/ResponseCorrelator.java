@@ -77,7 +77,9 @@ public class ResponseCorrelator<T>
 	//----------------------------------------------------------
 	public ResponseCorrelator()
 	{
-		this.idGenerator = new AtomicInteger(0);
+		// Start from a random point so that two components sharing a broadcast medium
+		// (multicast) are unlikely to be waiting on the same request id at the same time.
+		this.idGenerator = new AtomicInteger( new java.util.Random().nextInt(MAX_REQUEST_ID) );
 		this.timeout = 2000;
 		this.responseMap = new Hashtable<>();
 	}
@@ -94,12 +96,7 @@ public class ResponseCorrelator<T>
 	 */
 	public int register()
 	{
-		int id = idGenerator.incrementAndGet();
-		if( id > MAX_REQUEST_ID )
-		{
-			id = 0;
-			idGenerator.set( 0 );
-		}
+		int id = idGenerator.updateAndGet( current -> current >= MAX_REQUEST_ID ? 1 : current+1 );
 
 		responseMap.put( id, new Holder() );
 		return id;
@@ -118,18 +115,25 @@ public class ResponseCorrelator<T>
 		
 		// Wait for a response to turn up
 		Holder holder = responseMap.get( id );
-		if( holder.isPresent() == false )
+		// Check-then-wait must happen under the holder's lock, otherwise a response that is
+		// offered between the check and the wait is missed until the timeout expires.
+		synchronized( holder )
 		{
+			long deadline = System.currentTimeMillis() + timeout;
 			try
 			{
-				synchronized( holder )
+				while( holder.isPresent() == false )
 				{
-					holder.wait( timeout );
+					long remaining = deadline - System.currentTimeMillis();
+					if( remaining <= 0 )
+						break;
+					holder.wait( remaining );
 				}
 			}
 			catch( InterruptedException ie )
 			{
 				// We have been demanded to exit!
+				Thread.currentThread().interrupt();
 			}
 		}
 		
@@ -148,6 +152,9 @@ public class ResponseCorrelator<T>
 		
 		// get the placeholder and notify anyone waiting on it
 		Holder holder = responseMap.get( id );
+		if( holder == null )
+			return;
+
 		synchronized( holder )
 		{
     		holder.set( response );

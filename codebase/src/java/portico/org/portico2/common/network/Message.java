@@ -49,6 +49,12 @@ public class Message
 	// serialized version of the message
 	private byte[] buffer;
 	private Header header;
+
+	// The transport-level link that this message was received from (if any). This is never
+	// serialized. It lets a transport that multiplexes many links (such as the TCP server,
+	// or the JVM exchange) route a response back to only the link that sent the request,
+	// rather than broadcasting it to every link and relying on request ids being unique.
+	private Object origin;
 	
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -148,6 +154,14 @@ public class Message
 	////////////////////////////////////////////////////////////////////////////////////////
 	///  Accessors and Mutators   //////////////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////////////////////////
+	public final Object getOrigin() { return this.origin; }
+	public final void setOrigin( Object origin ) { this.origin = origin; }
+	/** @return <code>true</code> if this message is a response to a control request */
+	public final boolean isResponse()
+	{
+		CallType type = this.header.getCallType();
+		return type == CallType.ControlResponseOK || type == CallType.ControlResponseErr;
+	}
 	public final int getRequestId() { return this.requestId; }
 	public final Header getHeader() { return this.header; }
 	public final byte[] getBuffer() { return this.buffer; }
