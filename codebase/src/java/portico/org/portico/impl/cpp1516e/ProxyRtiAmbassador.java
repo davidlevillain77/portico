@@ -2238,22 +2238,34 @@ public class ProxyRtiAmbassador
 		logger.warn( "Method "+name+" is not yet supported by the C++ interface" );
 	}
 
+	/**
+	 * Turn the designator of a FOM module into a URL. Federates give either a real URL
+	 * (<code>file:///C:/foms/rpr.xml</code>, <code>http://...</code>) or, far more often,
+	 * a plain path, which on Windows starts with a drive letter that must not be mistaken
+	 * for a URL scheme and may contain spaces and backslashes that a URI cannot.
+	 */
 	private URL getURL( String fomModule ) throws URISyntaxException, MalformedURLException
 	{
-		// URLs are only allowed / as file separator
-		URI uri = new URI(fomModule.replace(File.separator, "/"));
-		URL retUrl = null;
-		if(uri.isAbsolute())
+		String designator = fomModule.trim();
+
+		// A scheme of two letters or more, followed by a colon: a URL, not a drive letter
+		if( designator.matches("^[A-Za-z][A-Za-z0-9+.-]+:.*") )
 		{
-			retUrl = uri.toURL();
+			try
+			{
+				URI uri = new URI( designator.replace('\\','/').replace(" ","%20") );
+				if( uri.getScheme().equalsIgnoreCase("file") )
+					return new File(uri).toURI().toURL();
+				else
+					return uri.toURL();
+			}
+			catch( Exception e )
+			{
+				// not a URL we understand after all, fall through and treat it as a path
+			}
 		}
-		else
-		{
-			File fom = new File( fomModule );
-			retUrl = fom.toURI().toURL();
-		}
-		
-		return retUrl;
+
+		return new File( designator ).toURI().toURL();
 	}
 
 	//----------------------------------------------------------
