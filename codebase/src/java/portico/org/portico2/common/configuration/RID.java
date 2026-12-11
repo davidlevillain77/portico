@@ -24,6 +24,7 @@ import org.portico.lrc.compat.JConfigurationException;
 import org.portico2.common.configuration.commandline.Argument;
 import org.portico2.common.configuration.commandline.CommandLine;
 import org.portico2.common.logging.Log4jConfiguration;
+import org.portico2.common.network.transport.TransportType;
 import org.portico2.common.utils.XmlUtils;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -260,6 +261,167 @@ public class RID
 			case LogLevel: log4jConfiguration.setLevel( value ); break;
 			case LogFile:  log4jConfiguration.setFilePath( value ); break;
 			default: throw new JConfigurationException( "Unknown argument: "+argument );
+		}
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////////////
+	/// Local Settings Designator   ////////////////////////////////////////////////////////////
+	////////////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * Apply the "local settings designator" that a federate passes to <code>connect()</code>.
+	 * This lets a federate say where the RTI is without needing a RID file. The designator
+	 * is a list of settings separated by new lines, semi-colons or commas. Each setting is
+	 * one of:
+	 * <ul>
+	 *   <li><code>crcAddress=host[:port]</code> - connect over TCP to the RTI on that host</li>
+	 *   <li><code>crcHost=host</code>, <code>crcPort=port</code> - same, given separately</li>
+	 *   <li><code>tcp://host[:port]</code> - same again, as a URL</li>
+	 *   <li><code>connection=tcp|jvm|multicast</code> (or <code>jvm://</code>,
+	 *       <code>multicast://</code>) - pick the transport, with its default settings</li>
+	 *   <li><code>log.level=LEVEL</code>, <code>log.dir=DIR</code> - logging overrides</li>
+	 * </ul>
+	 * Anything that isn't recognised is ignored (with a warning) so that designators written
+	 * for other RTIs don't stop a federate from connecting.
+	 * 
+	 * @param designator The designator string. Null or empty is fine and changes nothing.
+	 * @throws JConfigurationException If a recognised setting has an invalid value
+	 */
+	public void applyLocalSettings( String designator ) throws JConfigurationException
+	{
+		if( designator == null || designator.trim().isEmpty() )
+			return;
+
+		String host = null;
+		int port = -1;
+		boolean tcp = false;
+		for( String token : designator.split("[\\r\\n;,]+") )
+		{
+			token = token.trim();
+			if( token.isEmpty() )
+				continue;
+			
+			int urlIndex = token.indexOf( "://" );
+			int equalsIndex = token.indexOf( '=' );
+			if( urlIndex > 0 && (equalsIndex < 0 || urlIndex < equalsIndex) )
+			{
+				// URL form: scheme://something
+				String scheme = token.substring(0,urlIndex).trim().toLowerCase();
+				String rest = token.substring(urlIndex+3).trim();
+				if( scheme.equals("tcp") || scheme.equals("crc") || scheme.equals("portico") )
+				{
+					tcp = true;
+					if( rest.isEmpty() == false )
+					{
+						String[] hostport = splitHostPort( rest );
+						host = hostport[0];
+						if( hostport[1] != null )
+							port = parsePort( hostport[1] );
+					}
+				}
+				else if( scheme.equals("jvm") )
+					lrcConfiguration.useConnectionOfType( TransportType.JVM );
+				else if( scheme.equals("multicast") )
+					lrcConfiguration.useConnectionOfType( TransportType.Multicast );
+				else
+					getLogger().warn( "Ignoring unknown local setting ["+token+"]; using configured connection" );
+			}
+			else if( equalsIndex > 0 )
+			{
+				String key = token.substring(0,equalsIndex).trim();
+				String value = token.substring(equalsIndex+1).trim();
+				if( key.equalsIgnoreCase("crcAddress") || key.equalsIgnoreCase("rti.address") )
+				{
+					tcp = true;
+					String[] hostport = splitHostPort( value );
+					host = hostport[0];
+					if( hostport[1] != null )
+						port = parsePort( hostport[1] );
+				}
+				else if( key.equalsIgnoreCase("crcHost") )
+				{
+					tcp = true;
+					host = value;
+				}
+				else if( key.equalsIgnoreCase("crcPort") || key.equalsIgnoreCase("rti.port") )
+				{
+					tcp = true;
+					port = parsePort( value );
+				}
+				else if( key.equalsIgnoreCase("connection") )
+				{
+					if( value.equalsIgnoreCase("tcp") )
+						tcp = true;
+					else if( value.equalsIgnoreCase("jvm") )
+						lrcConfiguration.useConnectionOfType( TransportType.JVM );
+					else if( value.equalsIgnoreCase("multicast") )
+						lrcConfiguration.useConnectionOfType( TransportType.Multicast );
+					else
+						throw new JConfigurationException( "Unknown connection type (expected tcp, jvm or multicast): "+value );
+				}
+				else
+				{
+					Argument argument = null;
+					try
+					{
+						argument = Argument.getArgumentForProperty( key );
+					}
+					catch( JConfigurationException unknown )
+					{
+						// handled below
+					}
+					
+					if( argument == null )
+						getLogger().warn( "Ignoring unknown local setting ["+token+"]" );
+					else
+						override( argument, value );
+				}
+			}
+			else
+			{
+				getLogger().warn( "Ignoring unknown local setting ["+token+"]" );
+			}
+		}
+		
+		if( tcp )
+			lrcConfiguration.useTcpConnection( host, port );
+	}
+	
+	/** Split "host:port" into its two parts. The port is null if there isn't one. */
+	private String[] splitHostPort( String value )
+	{
+		value = value.trim();
+		while( value.endsWith("/") )
+			value = value.substring( 0, value.length()-1 );
+
+		// bracketed IPv6: [addr] or [addr]:port
+		if( value.startsWith("[") && value.contains("]") )
+		{
+			int close = value.indexOf( ']' );
+			String host = value.substring( 1, close );
+			String rest = value.substring( close+1 );
+			return new String[]{ host, rest.startsWith(":") ? rest.substring(1) : null };
+		}
+
+		// exactly one colon means host:port; none (or many, a bare IPv6 address) means no port
+		int colon = value.indexOf( ':' );
+		if( colon < 0 || colon != value.lastIndexOf(':') )
+			return new String[]{ value, null };
+		else
+			return new String[]{ value.substring(0,colon), value.substring(colon+1) };
+	}
+	
+	private int parsePort( String value ) throws JConfigurationException
+	{
+		try
+		{
+			int port = Integer.parseInt( value.trim() );
+			if( port < 1 || port > 65535 )
+				throw new NumberFormatException();
+			return port;
+		}
+		catch( NumberFormatException nfe )
+		{
+			throw new JConfigurationException( "Invalid RTI port: "+value );
 		}
 	}
 

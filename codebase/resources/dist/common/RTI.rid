@@ -147,7 +147,7 @@
 			#        A connection that communicates via local multicast groups. Uses the
 			#        JGroups reliable multicast library to support its message exchange.
 			-->
-			<connection name="multicast" transport="multicast" enabled="true">
+			<connection name="multicast" transport="multicast" enabled="false">
 
 				<!--
 				#    Multicast Transport Configuration
@@ -220,10 +220,11 @@
 				#     Address: IP or hostname of address to listen on. Can substitute for one of
 				#              the symbolic names and the first address found on the associated
 				#              NIC will be used (LOOPBACK, LINK_LOCAL, SITE_LOCAL, GLOBAL).
+				#              Default: 0.0.0.0 (listen on every network interface).
 				#       Port: The port number to listen on. Default: 52295.
 				#
 				-->
-				<tcp-server address="SITE_LOCAL" port="52295"/>
+				<tcp-server address="0.0.0.0" port="52295"/>
 
 				<protocols>
 					<!-- Authentication
@@ -278,7 +279,7 @@
 		#
 		-->
 		<network>
-			<connection name="lrc" transport="multicast" enabled="true">
+			<connection name="lrc" transport="tcp-client" enabled="true">
 				<!--
 				# (L.2) Multicast Transport
 				#
@@ -288,12 +289,16 @@
 				#             one of the symbolic names from above (LOOPBACK, LINK_LOCAL, SITE_LOCAL, GLOBAL).
 				#
 				-->
-				<multicast address="239.1.2.3" port="20913" nic="SITE_LOCAL"/>
+				<!-- <multicast address="239.1.2.3" port="20913" nic="SITE_LOCAL"/> -->
 
 				<!--
 				# (L.3) Unicast Client Transport
 				#
 				#         Connects to a tcp-server connection running at the location configured.
+				#         This is the default: federates connect to the RTI (rtiexec) over TCP.
+				#         A federate can also name the RTI in the local settings designator it
+				#         passes to connect(), e.g. "crcAddress=192.168.1.10:52295". This takes
+				#         precedence over the address below.
 				#         
 				#     Address: IP or hostname of address to listen on. Can substitute for one of
 				#              the symbolic names and the first address found on the associated
@@ -301,7 +306,7 @@
 				#       Port: The port number to listen on. Default: 52295.
 				#
 				-->
-				<!-- <tcp-client address="SITE_LOCAL" port="52295"/> -->
+				<tcp-client address="LOOPBACK" port="52295"/>
 
 				<!--
 				# (L.4) JVM Network Connection Configuration

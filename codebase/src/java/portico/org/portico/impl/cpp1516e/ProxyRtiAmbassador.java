@@ -181,6 +181,11 @@ public class ProxyRtiAmbassador
 	// 4.2
 	public void connect( String callbackModel )
 	{
+		connect( callbackModel, null );
+	}
+
+	public void connect( String callbackModel, String localSettingsDesignator )
+	{
 		if( this.fedamb != null )
 			ExceptionManager.pushException( this.id, new AlreadyConnected("Already Connected") );
 		
@@ -188,7 +193,10 @@ public class ProxyRtiAmbassador
 		{
 			logger.trace( "connect() called" );
 			this.fedamb = new ProxyFederateAmbassador( this.id );
-			this.rtiamb.connect( this.fedamb, CallbackModel.valueOf(callbackModel) );
+			if( localSettingsDesignator == null || localSettingsDesignator.trim().isEmpty() )
+				this.rtiamb.connect( this.fedamb, CallbackModel.valueOf(callbackModel) );
+			else
+				this.rtiamb.connect( this.fedamb, CallbackModel.valueOf(callbackModel), localSettingsDesignator );
 		}
 		catch( Exception e )
 		{

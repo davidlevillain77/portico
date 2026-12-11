@@ -147,7 +147,7 @@
 			#        A connection that communicates via local multicast groups. Uses the
 			#        JGroups reliable multicast library to support its message exchange.
 			-->
-			<connection name="multicast" transport="multicast" enabled="true">
+			<connection name="multicast" transport="multicast" enabled="false">
 				<multicast address="239.1.2.3" port="20913" nic="SITE_LOCAL"/>
 				<protocols/>
 			</connection>
@@ -163,7 +163,7 @@
 			#
 			-->
 			<connection name="tcp" transport="tcp-server" enabled="true">
-				<tcp-server address="SITE_LOCAL" port="52295"/>
+				<tcp-server address="0.0.0.0" port="52295"/>
 
 				<protocols/>
 			</connection>
@@ -209,9 +209,9 @@
 		#
 		-->
 		<network>
-			<connection name="lrc" transport="multicast" enabled="true">
-				<multicast address="239.1.2.3" port="20913" nic="SITE_LOCAL"/>
-				<!-- <tcp-client address="SITE_LOCAL" port="52295"/> -->
+			<connection name="lrc" transport="tcp-client" enabled="true">
+				<!-- <multicast address="239.1.2.3" port="20913" nic="SITE_LOCAL"/> -->
+				<tcp-client address="LOOPBACK" port="52295"/>
 
 				<protocols>
 					<authentication enabled="false" type="pki">

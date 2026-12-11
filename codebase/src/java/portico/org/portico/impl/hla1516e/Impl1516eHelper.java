@@ -92,11 +92,13 @@ public class Impl1516eHelper implements ISpecHelper
 	//----------------------------------------------------------
 	//                    INSTANCE METHODS
 	//----------------------------------------------------------
-	private void initialize( Properties ridOverrides ) throws RTIinternalError
+	private void initialize( Properties ridOverrides, String localSettings ) throws RTIinternalError
 	{
 		try
 		{
-			this.lrc = new LRC( this, RID.loadRid(ridOverrides) );
+			RID rid = RID.loadRid( ridOverrides );
+			rid.applyLocalSettings( localSettings );
+			this.lrc = new LRC( this, rid );
 			this.state = this.lrc.getState();
 			this.callbackModel = CallbackModel.HLA_EVOKED;
 		}
@@ -144,12 +146,8 @@ public class Impl1516eHelper implements ISpecHelper
 			if( temp != null )
 				overrides.putAll( StringUtils.propertiesFromString(temp) );
 			
-			// check to see if we have any local settings designated
-			if( localSettingsDesignator != null )
-				overrides.putAll( StringUtils.propertiesFromString(localSettingsDesignator) );
-
-			// initialize with overrides
-			this.initialize( overrides );
+			// initialize with overrides and any local settings the federate designated
+			this.initialize( overrides, localSettingsDesignator );
 		}
 		
 		// check to make sure we're not already connected

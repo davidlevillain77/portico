@@ -25,7 +25,7 @@ public enum Argument
 	Help       ( "help",        "",          "",         "Show this help" ),
 	GUI        ( "gui",         "",          "",         "Show the Server Control GUI (off by default)" ),
 	RidFile    ( "rid",         "rid.file",  "[file]",   "Path to RTI Initialization File (default: ./RTI.rid)"),
-	RtiHome    ( "rtihome",     "rit.home",  "[file]",   "Path to RTI_HOME diretory (default: ./" ),
+	RtiHome    ( "rtihome",     "rti.home",  "[file]",   "Path to RTI_HOME diretory (default: ./" ),
 	
 	// Logging Configuration
 	LogLevel   ( "log-level",   "log.level", "[string]", "Threshold for logging. OFF for none. (default: INFO)" ),
@@ -48,6 +48,7 @@ public enum Argument
 	                  String textDesc )
 	{
 		this.name = name;
+		this.propertyName = property;
 		this.typeDescription = typeDesc;
 		this.textDescription = textDesc;
 	}

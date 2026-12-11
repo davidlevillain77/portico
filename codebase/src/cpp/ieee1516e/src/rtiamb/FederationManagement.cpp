@@ -39,6 +39,7 @@ void PorticoRtiAmbassador::connect( FederateAmbassador& federateAmbassador,
 	
 	// get java versions of the parameters
 	jstring jmodel = JniUtils::fromCallbackModel( jnienv, theCallbackModel );
+	jstring jsettings = JniUtils::fromWideString( jnienv, localSettingsDesignator );
 
 	// check the federate ambassador and associate the reference with our RTI
 	if( &federateAmbassador != NULL )
@@ -47,10 +48,12 @@ void PorticoRtiAmbassador::connect( FederateAmbassador& federateAmbassador,
 		throw RTIinternalError( L"Null FederateAmbassador given to connect()" );
 	
 	// call the method
-	jnienv->CallVoidMethod( javarti->jproxy, javarti->CONNECT, jmodel );
+	// the local settings designator can carry the address of the RTI (crcAddress=host:port)
+	jnienv->CallVoidMethod( javarti->jproxy, javarti->CONNECT, jmodel, jsettings );
 
 	// clean up and run the exception check
 	jnienv->DeleteLocalRef( jmodel );
+	jnienv->DeleteLocalRef( jsettings );
 	javarti->exceptionCheck();
 	
 	logger->trace( "[Finished] connect(): callback=%d", theCallbackModel );

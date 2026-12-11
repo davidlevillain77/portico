@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import org.portico.lrc.compat.JConfigurationException;
 import org.portico2.common.PorticoConstants;
 import org.portico2.common.network.configuration.ConnectionConfiguration;
+import org.portico2.common.network.configuration.transport.TcpConfiguration;
 import org.portico2.common.network.transport.TransportType;
 import org.portico2.common.utils.XmlUtils;
 import org.w3c.dom.Element;
@@ -149,6 +150,57 @@ public class LrcConfiguration
 		}
 
 		this.connectionConfiguration = new ConnectionConfiguration( "lrc", transport );
+	}
+
+	/**
+	 * Point the LRC at an RTI over TCP, replacing whatever connection was configured.
+	 *
+	 * @param address Host name, IP address or symbolic name of the RTI (null to leave as is)
+	 * @param port    Port the RTI is listening on (0 or less to leave as is)
+	 */
+	public void useTcpConnection( String address, int port ) throws JConfigurationException
+	{
+		TcpConfiguration tcp = null;
+		if( connectionConfiguration != null &&
+			connectionConfiguration.getTransportConfiguration() instanceof TcpConfiguration &&
+			connectionConfiguration.getTransportConfiguration().getTransportType() == TransportType.TcpClient )
+		{
+			tcp = (TcpConfiguration)connectionConfiguration.getTransportConfiguration();
+		}
+		else
+		{
+			this.connectionConfiguration = new ConnectionConfiguration( "lrc", TransportType.TcpClient );
+			tcp = (TcpConfiguration)connectionConfiguration.getTransportConfiguration();
+		}
+
+		try
+		{
+			if( address != null && address.trim().isEmpty() == false )
+				tcp.setAddress( address.trim() );
+			if( port > 0 )
+				tcp.setPort( port );
+		}
+		catch( JConfigurationException jce )
+		{
+			throw jce;
+		}
+		catch( Exception e )
+		{
+			throw new JConfigurationException( "Invalid RTI address ["+address+":"+port+"]: "+e.getMessage(), e );
+		}
+	}
+
+	/**
+	 * Replace the LRC connection with a default one of the given type (jvm or multicast).
+	 */
+	public void useConnectionOfType( TransportType type )
+	{
+		if( connectionConfiguration != null &&
+			connectionConfiguration.getTransportConfiguration() != null &&
+			connectionConfiguration.getTransportConfiguration().getTransportType() == type )
+			return;
+
+		this.connectionConfiguration = new ConnectionConfiguration( "lrc", type );
 	}
 
 	protected void parseConfiguration( RID rid, Element lrcElement ) throws JConfigurationException

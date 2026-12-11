@@ -264,7 +264,7 @@ void JavaRTI::cacheMethodIds() throw( RTIinternalError )
 	JNIEnv* jnienv = getJniEnvironment();
 
 	// federation management
-	cacheMethod( jnienv, &CONNECT, "connect", "(Ljava/lang/String;)V" );
+	cacheMethod( jnienv, &CONNECT, "connect", "(Ljava/lang/String;Ljava/lang/String;)V" );
 	cacheMethod( jnienv, &DISCONNECT, "disconnect", "()V" );
 	cacheMethod( jnienv, &CREATE_FEDERATION, "createFederationExecution", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V" );
 	cacheMethod( jnienv, &CREATE_FEDERATION_WITH_MODULES, "createFederationExecution", "(Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)V" );
