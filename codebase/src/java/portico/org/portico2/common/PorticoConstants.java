@@ -22,8 +22,8 @@ public class PorticoConstants
 	//----------------------------------------------------------
 	//                    STATIC VARIABLES
 	//----------------------------------------------------------
-	/** The official name for the RTI, used in the RTIFactory */
-	public static final String RTI_NAME = "Portico";
+	/** The name of the RTI as it presents itself, in the MOM in particular */
+	public static final String RTI_NAME = "HLA Hub";
 	
 	/** Environment variable naming the RID file to use; takes precedence over
 	    {@link #RID_FILE_ENV_LEGACY} */

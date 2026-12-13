@@ -21,7 +21,7 @@
 // Vendor-specific name and version of the RTI implementation
 const char* rti13::RTIname()
 {
-	return "Portico";
+	return "HLA Hub";
 }
 
 // identical to MOM attributes of same name

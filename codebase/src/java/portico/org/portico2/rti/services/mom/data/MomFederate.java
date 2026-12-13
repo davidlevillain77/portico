@@ -240,7 +240,7 @@ public class MomFederate
 	{
 		IDatatype type = metadata.getDatatype();
 		return MomEncodingHelpers.encode( type, 
-		                                  PorticoConstants.RTI_NAME+" v"+PorticoConstants.RTI_VERSION );
+		                                  org.portico2.common.PorticoConstants.RTI_NAME+" v"+PorticoConstants.RTI_VERSION );
 	}
 
 	private byte[] getFEDid( ACMetadata metadata )

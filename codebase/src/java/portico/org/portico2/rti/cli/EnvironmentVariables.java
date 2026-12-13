@@ -51,7 +51,7 @@ public class EnvironmentVariables
 	{
 		suppliers.put( "PWD", this::getCurrentContextPath );
 		suppliers.put( "RTI_HOME", this::getRtiHome );
-		suppliers.put( "RTI_NAME", ()-> PorticoConstants.RTI_NAME );
+		suppliers.put( "RTI_NAME", ()-> org.portico2.common.PorticoConstants.RTI_NAME );
 		suppliers.put( "RTI_RID_FILE", this::getRidFile );
 		suppliers.put( "RTI_VERSION", ()-> PorticoConstants.RTI_VERSION );
 	}
