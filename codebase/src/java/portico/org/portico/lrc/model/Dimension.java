@@ -29,6 +29,7 @@ public class Dimension implements Serializable
 	private String        name;
 	private int           handle;
 	private Space container;
+	private long upperBound = Integer.MAX_VALUE; // IEEE 1516-2010: ranges go from 0 to this, excluded
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -65,6 +66,16 @@ public class Dimension implements Serializable
 		this.handle = handle;
 	}
 	
+	public long getUpperBound()
+	{
+		return this.upperBound;
+	}
+
+	public void setUpperBound( long upperBound )
+	{
+		this.upperBound = upperBound;
+	}
+
 	public Space getContainer()
 	{
 		return this.container;

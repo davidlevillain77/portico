@@ -135,6 +135,18 @@ public class ModelMerger
 			}
 		}
 		
+		// the dimensions: attributes and interaction classes refer to them by name, so all
+		// there is to do is to make sure the base has them, under handles of its own
+		for( Dimension extensionDimension : extension.getDimensions() )
+		{
+			if( base.getDimension(extensionDimension.getName()) == null )
+			{
+				Dimension dimension = base.newDimension( extensionDimension.getName() );
+				dimension.setUpperBound( extensionDimension.getUpperBound() );
+				base.addDimension( dimension );
+			}
+		}
+
 		// merge objects, starting at the object root
 		if( extension.getObjectRoot() != null )
 			mergeObjectClass( base.getObjectRoot(), extension.getObjectRoot() );
@@ -280,6 +292,7 @@ public class ModelMerger
 				newAttribute.setOrder( attribute.getOrder() );
 				newAttribute.setTransport( attribute.getTransport() );
 				newAttribute.setSpace( attribute.getSpace() );
+				newAttribute.setDimensions( attribute.getDimensions() );
 				base.addAttribute( newAttribute );
 			}
 		}
@@ -354,6 +367,7 @@ public class ModelMerger
 			newAttribute.setOrder( attribute.getOrder() );
 			newAttribute.setTransport( attribute.getTransport() );
 			newAttribute.setSpace( attribute.getSpace() );
+				newAttribute.setDimensions( attribute.getDimensions() );
 			newClass.addAttribute( newAttribute );
 		}
 		
@@ -475,6 +489,7 @@ public class ModelMerger
 		newClass.setOrder( extension.getOrder() );
 		newClass.setTransport( extension.getTransport() );
 		newClass.setSpace( extension.getSpace() );
+		newClass.setDimensions( extension.getDimensions() );
 		newClass.setParent( parent );
 
 		// create new parameters for all those in the extension

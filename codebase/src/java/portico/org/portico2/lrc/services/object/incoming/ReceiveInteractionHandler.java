@@ -99,6 +99,16 @@ public class ReceiveInteractionHandler extends LRCMessageHandler
 			veto( "Interaction ignored: regions don't overlap" );
 		}
 
+		// IEEE 1516-2010 regions: what was sent with regions only gets through a subscription
+		// made with regions if the regions overlap
+		if( lrcState.getDdmManager().isInteractionInScope(interest.getInteractionClass().getHandle(),
+		                                                   notice.getRegions()) == false )
+		{
+			if( logger.isDebugEnabled() )
+				logger.debug( "DISCARD interaction of class [%s]: regions don't overlap", icMoniker(classHandle) );
+			veto( "Interaction ignored: regions don't overlap" );
+		}
+
 		// Filter the incoming parameters down to those we are interested in. Only need to do this
 		// if the class we're subscribed to is different from that the interaction was sent with
 		ICMetadata subscribed = interest.getInteractionClass();

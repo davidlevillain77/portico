@@ -102,6 +102,9 @@ public class UpdateAttributesHandler extends LRCMessageHandler
 			}
 		}
 
+		// the regions the attributes are updated with go out with the update
+		request.setRegions( lrcState.getDdmManager().regionsForUpdate(objectHandle,attributes.keySet()) );
+
 		// everything is OK here, broadcast out the update
 		connection.sendDataMessage( request );
 		context.success();

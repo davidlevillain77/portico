@@ -32,6 +32,10 @@
 					<updateCondition>NA</updateCondition>
 					<ownership>Divest</ownership>
 					<sharing>PublishSubscribe</sharing>
+					<dimensions>
+						<dimension>Sector</dimension>
+						<dimension>Altitude</dimension>
+					</dimensions>
 					<transportation>HLAreliable</transportation>
 					<order>TimeStamp</order>
 					<semantics>N/A</semantics>
@@ -43,6 +47,9 @@
 					<updateCondition>NA</updateCondition>
 					<ownership>Divest</ownership>
 					<sharing>PublishSubscribe</sharing>
+					<dimensions>
+						<dimension>Sector</dimension>
+					</dimensions>
 					<transportation>HLAreliable</transportation>
 					<order>TimeStamp</order>
 					<semantics>N/A</semantics>
@@ -117,6 +124,10 @@
 			<interactionClass>
 				<name>X</name>
 				<sharing>PublishSubscribe</sharing>
+				<dimensions>
+					<dimension>Sector</dimension>
+					<dimension>Altitude</dimension>
+				</dimensions>
 				<transportation>HLAreliable</transportation>
 				<order>TimeStamp</order>
 				<parameter>
@@ -179,7 +190,22 @@
 			</interactionClass>
 		</interactionClass>
 	</interactions>
-	<dimensions/>
+	<dimensions>
+		<dimension>
+			<name>Sector</name>
+			<dataType>HLAinteger32BE</dataType>
+			<upperBound>100</upperBound>
+			<normalization>NA</normalization>
+			<value>Excluded</value>
+		</dimension>
+		<dimension>
+			<name>Altitude</name>
+			<dataType>HLAinteger32BE</dataType>
+			<upperBound>1000</upperBound>
+			<normalization>NA</normalization>
+			<value>Excluded</value>
+		</dimension>
+	</dimensions>
 	<synchronizations/>
 	<transportations/>
 	<updateRates/>

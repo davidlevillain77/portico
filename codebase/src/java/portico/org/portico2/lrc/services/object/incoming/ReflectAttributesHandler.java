@@ -92,6 +92,22 @@ public class ReflectAttributesHandler extends LRCMessageHandler
 			veto( "[" + federateName() + "] Reflection ignored: no subscribed attributes" );
 		}
 
+		// what was updated with regions only gets through a subscription made with regions
+		// if the regions overlap
+		if( notice.getRegions() != null )
+		{
+			int subscribedClass = instance.getDiscoveredType().getHandle();
+			for( Integer attributeHandle : new java.util.ArrayList<Integer>(notice.getFilteredAttributes().keySet()) )
+			{
+				if( lrcState.getDdmManager().isAttributeInScope(subscribedClass,
+				                                                 attributeHandle,
+				                                                 notice.getRegions().get(attributeHandle)) == false )
+				{
+					notice.getFilteredAttributes().remove( attributeHandle );
+				}
+			}
+		}
+
 		if( notice.getFilteredAttributes().isEmpty() )
 		{
 			logger.debug( "[" + federateName() + "] DISCARD reflection for object[%s]: no subscribed attributes",

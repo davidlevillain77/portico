@@ -75,6 +75,7 @@ public class ObjectModel implements Serializable
 	private Map<Integer,OCMetadata> oclasses;
 	private Map<Integer,ICMetadata> iclasses;
 	private Map<Integer,Space> spaces;
+	private Map<String,Dimension> dimensions; // IEEE 1516-2010 dimensions, by name
 	private OCMetadata ocroot;
 	private ICMetadata icroot;
 	
@@ -91,6 +92,7 @@ public class ObjectModel implements Serializable
 		this.oclasses = new HashMap<Integer,OCMetadata>();
 		this.iclasses = new HashMap<Integer,ICMetadata>();
 		this.spaces   = new HashMap<Integer,Space>();
+		this.dimensions = new HashMap<String,Dimension>();
 		this.locked   = false;
 		this.ocroot   = null;
 		this.icroot   = null;
@@ -795,6 +797,58 @@ public class ObjectModel implements Serializable
 	public PCMetadata newParameter( String name, IDatatype datatype )
 	{
 		return new PCMetadata( name, datatype, generateHandle() );
+	}
+
+	/**
+	 * Add a dimension of the kind IEEE 1516-2010 has: declared on its own in the object model,
+	 * with an upper bound, and listed by the attributes and interaction classes that can be
+	 * used with it. A dimension of that name that is already there is kept.
+	 */
+	public void addDimension( Dimension dimension )
+	{
+		if( dimension != null && this.dimensions.containsKey(dimension.getName()) == false )
+			this.dimensions.put( dimension.getName(), dimension );
+	}
+
+	/** @return the IEEE 1516-2010 dimension of that name, or null */
+	public Dimension getDimension( String name )
+	{
+		return this.dimensions.get( name );
+	}
+
+	/** @return the IEEE 1516-2010 dimension with that handle, or null */
+	public Dimension getDimension( int handle )
+	{
+		for( Dimension dimension : this.dimensions.values() )
+		{
+			if( dimension.getHandle() == handle )
+				return dimension;
+		}
+		
+		return null;
+	}
+
+	/** @return all the IEEE 1516-2010 dimensions of the model */
+	public java.util.Collection<Dimension> getDimensions()
+	{
+		return this.dimensions.values();
+	}
+
+	/**
+	 * @return the handles of the dimensions with the given names. Names the model doesn't
+	 *         have are left out.
+	 */
+	public Set<Integer> getDimensionHandles( java.util.Collection<String> names )
+	{
+		Set<Integer> handles = new java.util.HashSet<Integer>();
+		for( String name : names )
+		{
+			Dimension dimension = this.dimensions.get( name );
+			if( dimension != null )
+				handles.add( dimension.getHandle() );
+		}
+		
+		return handles;
 	}
 
 	/**

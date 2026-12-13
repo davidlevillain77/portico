@@ -89,6 +89,7 @@ public class DeleteObjectHandler extends LRCMessageHandler
 
 		// the delete was successful, so remove the object from the repository
 		repository.deleteObject( objectHandle );
+		lrcState.getDdmManager().objectRemoved( objectHandle );
 		
 		if( logger.isInfoEnabled() )
 		{

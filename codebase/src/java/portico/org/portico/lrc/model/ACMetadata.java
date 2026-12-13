@@ -39,6 +39,7 @@ public class ACMetadata implements Serializable
 	private Sharing       sharing;
 	private OCMetadata    container;
 	private Space space;
+	private java.util.Set<String> dimensions = new java.util.HashSet<String>();
 
 
 	//----------------------------------------------------------
@@ -144,6 +145,19 @@ public class ACMetadata implements Serializable
 		this.sharing = sharing;
 	}
 	
+	/**
+	 * @return the names of the IEEE 1516-2010 dimensions this can be used with (never null)
+	 */
+	public java.util.Set<String> getDimensions()
+	{
+		return this.dimensions;
+	}
+
+	public void setDimensions( java.util.Collection<String> dimensions )
+	{
+		this.dimensions = new java.util.HashSet<String>( dimensions );
+	}
+
 	public Space getSpace()
 	{
 		return this.space;

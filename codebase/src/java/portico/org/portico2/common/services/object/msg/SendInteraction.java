@@ -47,6 +47,9 @@ public class SendInteraction extends PorticoMessage implements Externalizable
 	// these parameters are filled out on the receiver side as required, do not transmit!
 	// TODO is this still true in portico2?
 	private transient int receivingRegionToken;
+	// IEEE 1516-2010 DDM: the regions the interaction was sent with, as they were then.
+	// Null if it was sent without any.
+	private java.util.ArrayList<HashMap<Integer,long[]>> regions;
 	
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -134,6 +137,17 @@ public class SendInteraction extends PorticoMessage implements Externalizable
 		this.tag = tag;
 	}
 
+	/** @return the regions the interaction was sent with, or null if there was none */
+	public java.util.ArrayList<HashMap<Integer,long[]>> getRegions()
+	{
+		return this.regions;
+	}
+
+	public void setRegions( java.util.ArrayList<HashMap<Integer,long[]>> regions )
+	{
+		this.regions = regions;
+	}
+
 	public int getRegionToken()
 	{
 		return this.regionToken;
@@ -215,7 +229,8 @@ public class SendInteraction extends PorticoMessage implements Externalizable
 			buffer.writeInt( parameterValue.length );
 			buffer.write( parameterValue );
 		}
-		
+
+		org.portico2.common.services.ddm.data.RegionSnapshots.write( buffer, regions );
 		buffer.flush();
 	}
 
@@ -251,6 +266,8 @@ public class SendInteraction extends PorticoMessage implements Externalizable
 			buffer.readFully( parameterValue, 0, valueSize );
 			this.parameters.put( parmaterHandle, parameterValue );
 		}
+
+		this.regions = org.portico2.common.services.ddm.data.RegionSnapshots.read( buffer );
 	}
 
 	//----------------------------------------------------------

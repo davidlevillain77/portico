@@ -46,6 +46,9 @@ public class UpdateAttributes extends PorticoMessage implements Externalizable, 
 	// these are filled out on the receiver side as required for filtering callbacks
 	// they should never be sent over the wire
 	private transient HashMap<Integer,FilteredAttribute> filtered;
+	// IEEE 1516-2010 DDM: for the attributes that were updated with regions, those regions
+	// as they were when the update was sent. Null if there is none.
+	private HashMap<Integer,java.util.ArrayList<HashMap<Integer,long[]>>> regions;
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -129,6 +132,20 @@ public class UpdateAttributes extends PorticoMessage implements Externalizable, 
 		return this.filtered;
 	}
 	
+	/**
+	 * @return the regions the attributes were updated with, by attribute handle, or null if
+	 *         none was. An attribute that isn't there was updated without any region.
+	 */
+	public HashMap<Integer,java.util.ArrayList<HashMap<Integer,long[]>>> getRegions()
+	{
+		return this.regions;
+	}
+
+	public void setRegions( HashMap<Integer,java.util.ArrayList<HashMap<Integer,long[]>>> regions )
+	{
+		this.regions = regions;
+	}
+
 	public int getObjectId()
 	{
 		return objectId;
@@ -195,6 +212,21 @@ public class UpdateAttributes extends PorticoMessage implements Externalizable, 
 			buffer.write( value );
 		}
 
+		// the regions, for the attributes that have some
+		if( regions == null )
+		{
+			buffer.writeInt( 0 );
+		}
+		else
+		{
+			buffer.writeInt( regions.size() );
+			for( Integer attributeHandle : regions.keySet() )
+			{
+				buffer.writeInt( attributeHandle );
+				org.portico2.common.services.ddm.data.RegionSnapshots.write( buffer, regions.get(attributeHandle) );
+			}
+		}
+
 		buffer.flush();
 	}
 
@@ -228,6 +260,21 @@ public class UpdateAttributes extends PorticoMessage implements Externalizable, 
 			byte[] attributeValue = new byte[valueSize];
 			buffer.readFully( attributeValue, 0, valueSize );
 			this.attributes.put( attributeHandle, attributeValue );
+		}
+
+		// the regions, for the attributes that have some
+		this.regions = null;
+		int withRegions = buffer.readInt();
+		for( int i = 0; i < withRegions; i++ )
+		{
+			int attributeHandle = buffer.readInt();
+			java.util.ArrayList<HashMap<Integer,long[]>> attributeRegions = org.portico2.common.services.ddm.data.RegionSnapshots.read( buffer );
+			if( attributeRegions == null )
+				continue;
+
+			if( this.regions == null )
+				this.regions = new HashMap<>();
+			this.regions.put( attributeHandle, attributeRegions );
 		}
 	}
 

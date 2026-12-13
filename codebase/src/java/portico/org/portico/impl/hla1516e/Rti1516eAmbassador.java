@@ -18,6 +18,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import hla.rti1516e.*;
@@ -32,6 +33,7 @@ import org.portico.impl.hla1516e.types.HLA1516eAttributeHandleValueMap;
 import org.portico.impl.hla1516e.types.HLA1516eAttributeHandleValueMapFactory;
 import org.portico.impl.hla1516e.types.HLA1516eAttributeSetRegionSetPairListFactory;
 import org.portico.impl.hla1516e.types.HLA1516eDimensionHandleFactory;
+import org.portico.impl.hla1516e.types.HLA1516eDimensionHandleSet;
 import org.portico.impl.hla1516e.types.HLA1516eDimensionHandleSetFactory;
 import org.portico.impl.hla1516e.types.HLA1516eFederateHandleFactory;
 import org.portico.impl.hla1516e.types.HLA1516eFederateHandleSet;
@@ -84,7 +86,10 @@ import org.portico.lrc.compat.JInteractionClassNotSubscribed;
 import org.portico.lrc.compat.JInteractionParameterNotDefined;
 import org.portico.lrc.compat.JInvalidFederationTime;
 import org.portico.lrc.compat.JInvalidLookahead;
+import org.portico.lrc.compat.JInvalidRegionContext;
 import org.portico.lrc.compat.JInvalidResignAction;
+import org.portico.lrc.compat.JRegionInUse;
+import org.portico.lrc.compat.JRegionNotKnown;
 import org.portico.lrc.compat.JObjectAlreadyRegistered;
 import org.portico.lrc.compat.JObjectClassNotDefined;
 import org.portico.lrc.compat.JObjectClassNotPublished;
@@ -148,6 +153,8 @@ import org.portico2.common.services.time.msg.ModifyLookahead;
 import org.portico2.common.services.time.msg.NextEventRequest;
 import org.portico2.common.services.time.msg.QueryGalt;
 import org.portico2.common.services.time.msg.TimeAdvanceRequest;
+import org.portico2.lrc.LRCState;
+import org.portico2.lrc.services.ddm.data.DdmManager;
 import org.portico2.lrc.services.object.data.LOCInstance;
 
 /**
@@ -163,6 +170,8 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	//                   INSTANCE VARIABLES
 	//----------------------------------------------------------
 	private Impl1516eHelper helper;
+	/** The regions the interaction being sent goes out with (see sendInteractionWithRegions()) */
+	private ArrayList<HashMap<Integer,long[]>> interactionRegions;
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -1638,6 +1647,8 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		// check to see if we got an error or a success
 		if( response.isError() == false )
 		{
+			// subscribed without region: no region limits what is received any more
+			ddm().attributesUnlimited( handle, set );
 			// everything went fine!
 			return;
 		}
@@ -1753,6 +1764,7 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		// check to see if we got an error or a success
 		if( response.isError() == false )
 		{
+			ddm().attributesUnlimited( HLA1516eHandle.fromHandle(theClass), null );
 			// everything went fine!
 			return;
 		}
@@ -1822,6 +1834,7 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		// check to see if we got an error or a success
 		if( response.isError() == false )
 		{
+			ddm().attributesUnlimited( cHandle, attributes );
 			// everything went fine!
 			return;
 		}
@@ -1892,6 +1905,8 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		// check to see if we got an error or a success
 		if( response.isError() == false )
 		{
+			// subscribed without region: no region limits what is received any more
+			ddm().interactionUnlimited( HLA1516eHandle.fromHandle(theClass) );
 			// everything went fine!
 			return;
 		}
@@ -1970,6 +1985,7 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		// check to see if we got an error or a success
 		if( response.isError() == false )
 		{
+			ddm().interactionUnlimited( HLA1516eHandle.fromHandle(theClass) );
 			// everything went fine!
 			return;
 		}
@@ -2441,6 +2457,7 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		HashMap<Integer,byte[]> map = HLA1516eParameterHandleValueMap.toJavaMap( theParameters ); 
 		int interactionId = HLA1516eHandle.fromHandle( theInteraction );
 		SendInteraction request = new SendInteraction( interactionId, tag, map );
+		request.setRegions( this.interactionRegions );
 		ResponseMessage response = processMessage( request );
 
 		////////////////////////////
@@ -2526,6 +2543,7 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		// 1. create the message and pass it to the LRC sink //
 		///////////////////////////////////////////////////////
 		SendInteraction request = new SendInteraction( iHandle, tag, map, doubleTime );
+		request.setRegions( this.interactionRegions );
 		ResponseMessage response = processMessage( request );
 		
 		////////////////////////////
@@ -4888,6 +4906,207 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	///////////////////////////////////////////////////////////////////////////////////////////
 	////////////////////////////// Data Distribution Management ///////////////////////////////
 	///////////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * The regions of this federate. Regions are local to the federate that creates them: what
+	 * is sent with regions carries their ranges, and what is received is compared with the
+	 * regions of the subscription when it comes in. See {@link DdmManager}.
+	 */
+	private DdmManager ddm()
+	{
+		return helper.getState().getDdmManager();
+	}
+
+	/** The checks all the services that deal with regions start with */
+	private void ddmCheck()
+		throws SaveInProgress, RestoreInProgress, FederateNotExecutionMember, NotConnected
+	{
+		helper.checkConnected();
+		helper.checkJoined();
+		helper.checkSave();
+		helper.checkRestore();
+	}
+
+	private org.portico.lrc.model.Dimension ddmDimension( DimensionHandle handle ) throws InvalidDimensionHandle
+	{
+		org.portico.lrc.model.Dimension dimension =
+			handle == null ? null : helper.getFOM().getDimension( HLA1516eHandle.fromHandle(handle) );
+		if( dimension == null )
+			throw new InvalidDimensionHandle( "dimension: " + handle );
+
+		return dimension;
+	}
+
+	/** @return the handle of the region, once sure that it is one this federate has created */
+	private int ddmRegion( RegionHandle region ) throws InvalidRegion
+	{
+		if( region instanceof HLA1516eHandle == false )
+			throw new InvalidRegion( "region: " + region );
+
+		try
+		{
+			int handle = HLA1516eHandle.fromHandle( region );
+			ddm().checkRegion( handle );
+			return handle;
+		}
+		catch( JRegionNotKnown rnk )
+		{
+			throw new InvalidRegion( rnk.getMessage() );
+		}
+	}
+
+	private Set<Integer> ddmRegions( RegionHandleSet regions ) throws InvalidRegion
+	{
+		HashSet<Integer> handles = new HashSet<Integer>();
+		if( regions != null )
+		{
+			for( RegionHandle region : regions )
+				handles.add( ddmRegion(region) );
+		}
+
+		return handles;
+	}
+
+	private OCMetadata ddmObjectClass( ObjectClassHandle theClass ) throws ObjectClassNotDefined
+	{
+		OCMetadata objectClass =
+			theClass == null ? null : helper.getFOM().getObjectClass( HLA1516eHandle.fromHandle(theClass) );
+		if( objectClass == null )
+			throw new ObjectClassNotDefined( "class: " + theClass );
+
+		return objectClass;
+	}
+
+	/**
+	 * @param regions if not null, regions that are to be used with the class: they may only
+	 *                have dimensions that are available for it
+	 */
+	private ICMetadata ddmInteractionClass( InteractionClassHandle theClass, RegionHandleSet regions )
+		throws InteractionClassNotDefined, InvalidRegion, InvalidRegionContext
+	{
+		ICMetadata interactionClass =
+			theClass == null ? null : helper.getFOM().getInteractionClass( HLA1516eHandle.fromHandle(theClass) );
+		if( interactionClass == null )
+			throw new InteractionClassNotDefined( "class: " + theClass );
+
+		if( regions != null )
+		{
+			try
+			{
+				ddm().checkContext( ddmRegions(regions),
+				                    helper.getFOM().getDimensionHandles(interactionClass.getDimensions()),
+				                    "interaction class " + interactionClass.getQualifiedName() );
+			}
+			catch( JRegionNotKnown rnk )
+			{
+				throw new InvalidRegion( rnk.getMessage() );
+			}
+			catch( JInvalidRegionContext irc )
+			{
+				throw new InvalidRegionContext( irc.getMessage() );
+			}
+		}
+
+		return interactionClass;
+	}
+
+	/**
+	 * Check a list of (attributes, regions) pairs given for a class.
+	 * 
+	 * @param checkContext true if the regions are to be used with the attributes: they may
+	 *                     then only have dimensions that are available for them
+	 * @return the regions given for each attribute
+	 */
+	private Map<Integer,Set<Integer>> ddmPairs( OCMetadata objectClass,
+	                                            AttributeSetRegionSetPairList pairs,
+	                                            boolean checkContext )
+		throws AttributeNotDefined, InvalidRegion, InvalidRegionContext, RTIinternalError
+	{
+		HashMap<Integer,Set<Integer>> result = new HashMap<Integer,Set<Integer>>();
+		if( pairs == null )
+			return result;
+
+		for( AttributeRegionAssociation pair : pairs )
+		{
+			Set<Integer> regions = ddmRegions( pair.rhset );
+			for( int attributeHandle : HLA1516eAttributeHandleSet.toJavaSet(pair.ahset) )
+			{
+				ACMetadata attribute = objectClass.getAttribute( attributeHandle );
+				if( attribute == null )
+				{
+					throw new AttributeNotDefined( "attribute " + attributeHandle + " in class " +
+					                               objectClass.getQualifiedName() );
+				}
+
+				if( checkContext )
+				{
+					try
+					{
+						ddm().checkContext( regions,
+						                    helper.getFOM().getDimensionHandles(attribute.getDimensions()),
+						                    "attribute " + attribute.getName() );
+					}
+					catch( JRegionNotKnown rnk )
+					{
+						throw new InvalidRegion( rnk.getMessage() );
+					}
+					catch( JInvalidRegionContext irc )
+					{
+						throw new InvalidRegionContext( irc.getMessage() );
+					}
+				}
+
+				result.computeIfAbsent( attributeHandle, key -> new HashSet<Integer>() ).addAll( regions );
+			}
+		}
+
+		return result;
+	}
+
+	/** Check a list of (attributes, regions) pairs that takes regions away from the attributes */
+	private Map<Integer,Set<Integer>> ddmPairs( OCMetadata objectClass, AttributeSetRegionSetPairList pairs )
+		throws AttributeNotDefined, InvalidRegion, RTIinternalError
+	{
+		try
+		{
+			return ddmPairs( objectClass, pairs, false );
+		}
+		catch( InvalidRegionContext irc )
+		{
+			// the context is not checked
+			throw new RTIinternalError( irc.getMessage(), irc );
+		}
+	}
+
+	private ICMetadata ddmInteractionClass( InteractionClassHandle theClass )
+		throws InteractionClassNotDefined, RTIinternalError
+	{
+		try
+		{
+			return ddmInteractionClass( theClass, null );
+		}
+		catch( InvalidRegion | InvalidRegionContext notChecked )
+		{
+			// no region is checked
+			throw new RTIinternalError( notChecked.getMessage(), notChecked );
+		}
+	}
+
+	/** @return the attributes of the class this federate is subscribed to, with or without regions */
+	private Set<Integer> ddmSubscribedAttributes( int classHandle )
+	{
+		try
+		{
+			LRCState state = helper.getState();
+			Set<Integer> subscribed = state.getInterestManager().getSubscribedAttributes( state.getFederateHandle(),
+			                                                                              classHandle );
+			return subscribed == null ? new HashSet<Integer>() : new HashSet<Integer>( subscribed );
+		}
+		catch( Exception notSubscribed )
+		{
+			return new HashSet<Integer>();
+		}
+	}
+
 	// 9.2
 	public RegionHandle createRegion( DimensionHandleSet dimensions )
 		throws InvalidDimensionHandle,
@@ -4897,8 +5116,17 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "createRegion()" );
-		return null;
+		ddmCheck();
+		if( dimensions == null )
+			throw new InvalidDimensionHandle( "null dimension set" );
+
+		HashMap<Integer,Long> bounds = new HashMap<Integer,Long>();
+		for( DimensionHandle dimension : dimensions )
+			bounds.put( ddmDimension(dimension).getHandle(), ddmDimension(dimension).getUpperBound() );
+
+		RegionHandle region = new HLA1516eHandle( ddm().createRegion(bounds) );
+		helper.reportServiceInvocation( "createRegion", true, region, dimensions );
+		return region;
 	}
 
 	// 9.3
@@ -4911,7 +5139,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "commitRegionModifications()" );
+		ddmCheck();
+		Set<Integer> handles = ddmRegions( regions );
+		try
+		{
+			ddm().commit( handles );
+		}
+		catch( JRegionNotKnown rnk )
+		{
+			throw new InvalidRegion( rnk.getMessage() );
+		}
+
+		helper.reportServiceInvocation( "commitRegionModifications", true, null, regions );
 	}
 
 	// 9.4
@@ -4925,7 +5164,22 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "deleteRegion()" );
+		ddmCheck();
+		int handle = ddmRegion( theRegion );
+		try
+		{
+			ddm().deleteRegion( handle );
+		}
+		catch( JRegionNotKnown rnk )
+		{
+			throw new InvalidRegion( rnk.getMessage() );
+		}
+		catch( JRegionInUse riu )
+		{
+			throw new RegionInUseForUpdateOrSubscription( riu.getMessage() );
+		}
+
+		helper.reportServiceInvocation( "deleteRegion", true, null, theRegion );
 	}
 
 	// 9.5
@@ -4945,8 +5199,19 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "registerObjectInstanceWithRegions()" );
-		return null;
+		ddmCheck();
+		OCMetadata objectClass = ddmObjectClass( theClass );
+		Map<Integer,Set<Integer>> regions = ddmPairs( objectClass, attributesAndRegions, true );
+
+		ObjectInstanceHandle theHandle = registerObjectInstance( theClass );
+		for( Map.Entry<Integer,Set<Integer>> entry : regions.entrySet() )
+		{
+			ddm().associateForUpdates( HLA1516eHandle.fromHandle(theHandle),
+			                           java.util.Collections.singleton(entry.getKey()),
+			                           entry.getValue() );
+		}
+
+		return theHandle;
 	}
 
 	// 9.5
@@ -4969,8 +5234,19 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "registerObjectInstanceWithRegions()" );
-		return null;
+		ddmCheck();
+		OCMetadata objectClass = ddmObjectClass( theClass );
+		Map<Integer,Set<Integer>> regions = ddmPairs( objectClass, attributesAndRegions, true );
+
+		ObjectInstanceHandle theHandle = registerObjectInstance( theClass, theObject );
+		for( Map.Entry<Integer,Set<Integer>> entry : regions.entrySet() )
+		{
+			ddm().associateForUpdates( HLA1516eHandle.fromHandle(theHandle),
+			                           java.util.Collections.singleton(entry.getKey()),
+			                           entry.getValue() );
+		}
+
+		return theHandle;
 	}
 
 	// 9.6
@@ -4987,7 +5263,22 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "associateRegionsForUpdates()" );
+		ddmCheck();
+		int objectHandle = theObject == null ? -1 : HLA1516eHandle.fromHandle( theObject );
+		LOCInstance instance = helper.getState().getRepository().getObject( objectHandle );
+		if( instance == null )
+			throw new ObjectInstanceNotKnown( "object: " + theObject );
+
+		OCMetadata objectClass = instance.getRegisteredType();
+		Map<Integer,Set<Integer>> regions = ddmPairs( objectClass, attributesAndRegions, true );
+		for( Map.Entry<Integer,Set<Integer>> entry : regions.entrySet() )
+		{
+			ddm().associateForUpdates( objectHandle,
+			          java.util.Collections.singleton(entry.getKey()),
+			          entry.getValue() );
+		}
+
+		helper.reportServiceInvocation( "associateRegionsForUpdates", true, null, theObject, attributesAndRegions );
 	}
 
 	// 9.7
@@ -5003,7 +5294,22 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "unassociateRegionsForUpdates()" );
+		ddmCheck();
+		int objectHandle = theObject == null ? -1 : HLA1516eHandle.fromHandle( theObject );
+		LOCInstance instance = helper.getState().getRepository().getObject( objectHandle );
+		if( instance == null )
+			throw new ObjectInstanceNotKnown( "object: " + theObject );
+
+		OCMetadata objectClass = instance.getRegisteredType();
+		Map<Integer,Set<Integer>> regions = ddmPairs( objectClass, attributesAndRegions );
+		for( Map.Entry<Integer,Set<Integer>> entry : regions.entrySet() )
+		{
+			ddm().unassociateForUpdates( objectHandle,
+			          java.util.Collections.singleton(entry.getKey()),
+			          entry.getValue() );
+		}
+
+		helper.reportServiceInvocation( "unassociateRegionsForUpdates", true, null, theObject, attributesAndRegions );
 	}
 
 	// 9.8
@@ -5020,7 +5326,35 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "subscribeObjectClassAttributesWithRegions()" );
+		ddmCheck();
+		OCMetadata objectClass = ddmObjectClass( theClass );
+		Map<Integer,Set<Integer>> regions = ddmPairs( objectClass, attributesAndRegions, true );
+		int classHandle = objectClass.getHandle();
+
+		// What is subscribed already. An attribute subscribed without region is received
+		// whatever the regions: subscribing to it with regions as well changes nothing.
+		Set<Integer> subscribed = ddmSubscribedAttributes( classHandle );
+		Set<Integer> limited = ddm().limitedAttributes( classHandle );
+		Map<Integer,Set<Integer>> limits = ddm().getAttributeLimits( classHandle );
+
+		// The RTI is told of a plain subscription to all the attributes, so that the objects
+		// are discovered and their updates sent to us; the regions are applied here, when
+		// the updates come in. (The plain subscription drops the limits: they are put back.)
+		HashSet<Integer> all = new HashSet<Integer>( subscribed );
+		all.addAll( regions.keySet() );
+		subscribeObjectClassAttributes( theClass, new HLA1516eAttributeHandleSet(all) );
+
+		for( Map.Entry<Integer,Set<Integer>> entry : regions.entrySet() )
+		{
+			int attribute = entry.getKey();
+			if( subscribed.contains(attribute) && limited.contains(attribute) == false )
+				continue;
+
+			if( entry.getValue().isEmpty() == false )
+				limits.computeIfAbsent( attribute, key -> new HashSet<Integer>() ).addAll( entry.getValue() );
+		}
+
+		ddm().setAttributeLimits( classHandle, limits );
 	}
 
 	// 9.8
@@ -5091,7 +5425,21 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "unsubscribeObjectClassAttributesWithRegions()" );
+		ddmCheck();
+		OCMetadata objectClass = ddmObjectClass( theClass );
+		Map<Integer,Set<Integer>> regions = ddmPairs( objectClass, attributesAndRegions );
+
+		// the attributes that are left without any region are not subscribed any more
+		HashSet<Integer> gone = new HashSet<Integer>();
+		for( Map.Entry<Integer,Set<Integer>> entry : regions.entrySet() )
+		{
+			gone.addAll( ddm().unsubscribeAttributes(objectClass.getHandle(),
+			                                         java.util.Collections.singleton(entry.getKey()),
+			                                         entry.getValue()) );
+		}
+
+		if( gone.isEmpty() == false )
+			unsubscribeObjectClassAttributes( theClass, new HLA1516eAttributeHandleSet(gone) );
 	}
 
 	// 9.10
@@ -5108,7 +5456,26 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "subscribeInteractionClassWithRegions()" );
+		ddmCheck();
+		ICMetadata interactionClass = ddmInteractionClass( theClass, regions );
+		Set<Integer> handles = ddmRegions( regions );
+		int classHandle = interactionClass.getHandle();
+
+		// A class subscribed without region is received whatever the regions: subscribing
+		// to it with regions as well changes nothing.
+		LRCState state = helper.getState();
+		boolean subscribed = state.getInterestManager().isInteractionClassSubscribedDirectly( state.getFederateHandle(),
+		                                                                                      classHandle );
+		if( subscribed && ddm().isInteractionLimited(classHandle) == false )
+			return;
+
+		// The RTI is told of a plain subscription, so that the interactions are sent to us;
+		// the regions are applied here, when the interactions come in.
+		if( subscribed == false )
+			subscribeInteractionClass( theClass );
+
+		if( handles.isEmpty() == false )
+			ddm().subscribeInteraction( classHandle, handles );
 	}
 
 	// 9.10
@@ -5140,7 +5507,13 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "unsubscribeInteractionClassWithRegions()" );
+		ddmCheck();
+		ICMetadata interactionClass = ddmInteractionClass( theClass );
+		Set<Integer> handles = ddmRegions( regions );
+
+		// once no region is left the class is not subscribed any more
+		if( ddm().unsubscribeInteraction(interactionClass.getHandle(),handles) )
+			unsubscribeInteractionClass( theClass );
 	}
 
 	// 9.12
@@ -5160,7 +5533,19 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "sendInteractionWithRegions()" );
+		ddmCheck();
+		ddmInteractionClass( theInteraction, regions );
+
+		// the interaction goes out with the regions as they were last committed
+		this.interactionRegions = ddm().snapshot( ddmRegions(regions) );
+		try
+		{
+			sendInteraction( theInteraction, theParameters, userSuppliedTag );
+		}
+		finally
+		{
+			this.interactionRegions = null;
+		}
 	}
 
 	// 9.12
@@ -5183,8 +5568,19 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "sendInteractionWithRegions()" );
-		return null;
+		ddmCheck();
+		ddmInteractionClass( theInteraction, regions );
+
+		// the interaction goes out with the regions as they were last committed
+		this.interactionRegions = ddm().snapshot( ddmRegions(regions) );
+		try
+		{
+			return sendInteraction( theInteraction, theParameters, userSuppliedTag, theTime );
+		}
+		finally
+		{
+			this.interactionRegions = null;
+		}
 	}
 
 	// 9.13
@@ -5202,7 +5598,15 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "requestAttributeValueUpdateWithRegions()" );
+		ddmCheck();
+		OCMetadata objectClass = ddmObjectClass( theClass );
+		Map<Integer,Set<Integer>> regions = ddmPairs( objectClass, attributesAndRegions, true );
+
+		// The owners are asked for the attributes of all the objects of the class, not only
+		// of those that are updated in the regions: more than was asked for, never less.
+		requestAttributeValueUpdate( theClass,
+		                             new HLA1516eAttributeHandleSet(new HashSet<Integer>(regions.keySet())),
+		                             userSuppliedTag );
 	}
 
 	///////////////////////////////////////////////////////////////////////////////////////////
@@ -5675,8 +6079,17 @@ return "";
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "getAvailableDimensionsForClassAttribute()" );
-		return null;
+		helper.checkConnected();
+		helper.checkJoined();
+		OCMetadata objectClass = helper.getFOM().getObjectClass( HLA1516eHandle.validatedHandle(whichClass) );
+		if( objectClass == null )
+			throw new InvalidObjectClassHandle( "handle: " + whichClass );
+
+		ACMetadata attribute = objectClass.getAttribute( HLA1516eHandle.validatedHandle(theHandle) );
+		if( attribute == null )
+			throw new AttributeNotDefined( "attribute: " + theHandle );
+
+		return new HLA1516eDimensionHandleSet( helper.getFOM().getDimensionHandles(attribute.getDimensions()) );
 	}
 
 	// 10.24
@@ -5687,8 +6100,13 @@ return "";
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "getAvailableDimensionsForInteractionClass()" );
-		return null;
+		helper.checkConnected();
+		helper.checkJoined();
+		ICMetadata interactionClass = helper.getFOM().getInteractionClass( HLA1516eHandle.validatedHandle(theHandle) );
+		if( interactionClass == null )
+			throw new InvalidInteractionClassHandle( "handle: " + theHandle );
+
+		return new HLA1516eDimensionHandleSet( helper.getFOM().getDimensionHandles(interactionClass.getDimensions()) );
 	}
 
 	// 10.25
@@ -5698,8 +6116,13 @@ return "";
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "getDimensionHandle()" );
-		return null;
+		helper.checkConnected();
+		helper.checkJoined();
+		org.portico.lrc.model.Dimension dimension = theName == null ? null : helper.getFOM().getDimension( theName );
+		if( dimension == null )
+			throw new NameNotFound( "name: " + theName );
+
+		return new HLA1516eHandle( dimension.getHandle() );
 	}
 
 	// 10.26
@@ -5709,8 +6132,9 @@ return "";
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "getDimensionName()" );
-		return null;
+		helper.checkConnected();
+		helper.checkJoined();
+		return ddmDimension( theHandle ).getName();
 	}
 
 	// 10.27
@@ -5720,8 +6144,9 @@ return "";
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "getDimensionUpperBound()" );
-		return 0;
+		helper.checkConnected();
+		helper.checkJoined();
+		return ddmDimension( theHandle ).getUpperBound();
 	}
 
 	// 10.28
@@ -5733,8 +6158,15 @@ return "";
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "getDimensionHandleSet()" );
-		return null;
+		ddmCheck();
+		try
+		{
+			return new HLA1516eDimensionHandleSet( ddm().getDimensions(ddmRegion(region)) );
+		}
+		catch( JRegionNotKnown rnk )
+		{
+			throw new InvalidRegion( rnk.getMessage() );
+		}
 	}
 
 	// 10.29
@@ -5747,8 +6179,20 @@ return "";
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "getRangeBounds()" );
-		return null;
+		ddmCheck();
+		try
+		{
+			long[] range = dimension == null ? null :
+				ddm().getRange( ddmRegion(region), HLA1516eHandle.fromHandle(dimension) );
+			if( range == null )
+				throw new RegionDoesNotContainSpecifiedDimension( "dimension: " + dimension );
+
+			return new RangeBounds( range[0], range[1] );
+		}
+		catch( JRegionNotKnown rnk )
+		{
+			throw new InvalidRegion( rnk.getMessage() );
+		}
 	}
 
 	// 10.30
@@ -5763,7 +6207,34 @@ return "";
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "setRangeBounds()" );
+		ddmCheck();
+		int regionHandle = ddmRegion( region );
+		if( dimension == null )
+			throw new RegionDoesNotContainSpecifiedDimension( "null dimension" );
+
+		// the bounds have to be within the dimension: 0 <= lower < upper <= upper bound
+		org.portico.lrc.model.Dimension theDimension =
+			helper.getFOM().getDimension( HLA1516eHandle.fromHandle(dimension) );
+		if( theDimension == null )
+			throw new RegionDoesNotContainSpecifiedDimension( "dimension: " + dimension );
+
+		if( bounds == null || bounds.lower < 0 || bounds.lower >= bounds.upper ||
+		    bounds.upper > theDimension.getUpperBound() )
+		{
+			throw new InvalidRangeBound( "Bounds have to be within [0," + theDimension.getUpperBound() +
+			                             ") with lower < upper" +
+			                             (bounds == null ? "" : ": [" + bounds.lower + "," + bounds.upper + ")") );
+		}
+
+		try
+		{
+			if( ddm().setRange(regionHandle,theDimension.getHandle(),bounds.lower,bounds.upper) == false )
+				throw new RegionDoesNotContainSpecifiedDimension( "dimension: " + dimension );
+		}
+		catch( JRegionNotKnown rnk )
+		{
+			throw new InvalidRegion( rnk.getMessage() );
+		}
 	}
 
 	// 10.31

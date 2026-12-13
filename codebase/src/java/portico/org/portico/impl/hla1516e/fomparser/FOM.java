@@ -101,6 +101,10 @@ public class FOM
 		// we extract objects and interactions)
 		if( datatypesElement != null )
 			this.extractDatatypes( datatypesElement );
+
+		// the dimensions, which attributes and interaction classes refer to by name
+		if( dimensionsElement != null )
+			this.extractDimensions( dimensionsElement );
 		
 		// extract all the object classes
 		OCMetadata objectRoot = null;
@@ -128,11 +132,6 @@ public class FOM
 		}
 		this.fom.setInteractionRoot( interactionRoot );
 		
-		if( dimensionsElement != null )
-		{
-			
-		}
-
 		// return the completed FOM
 		return this.fom;
 	}
@@ -282,12 +281,84 @@ public class FOM
 			                                                               attributeName );
 			if( attributeSharing != null )
 				attribute.setSharing( Sharing.fromFomString(attributeSharing) );
+
+			// the dimensions the attribute can be used with
+			attribute.setDimensions( extractDimensionNames(attributeElement) );
 			
 			// add the attribute to the containing class
 			clazz.addAttribute( attribute );
 		}
 	}
 	
+	////////////////////////////////////////////////////////////////////////////////////////////
+	///////////////////////////////////// Dimension Methods ////////////////////////////////////
+	////////////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * Read the dimensions the object model declares:
+	 * <pre>
+	 * <dimensions>
+	 *    <dimension>
+	 *       <name>Sector</name>
+	 *       <dataType>HLAinteger32BE</dataType>
+	 *       <upperBound>100</upperBound>
+	 *       ...
+	 *    </dimension>
+	 * </dimensions>
+	 * </pre>
+	 */
+	private void extractDimensions( Element dimensionsElement )
+	{
+		for( Element element : FedHelpers.getAllChildElements(dimensionsElement,"dimension") )
+		{
+			Element nameElement = FedHelpers.getFirstChildElement( element, "name" );
+			if( nameElement == null || nameElement.getTextContent().trim().isEmpty() )
+				continue;
+
+			org.portico.lrc.model.Dimension dimension = fom.newDimension( nameElement.getTextContent().trim() );
+			Element boundElement = FedHelpers.getFirstChildElement( element, "upperBound" );
+			if( boundElement != null )
+			{
+				try
+				{
+					dimension.setUpperBound( Long.parseLong(boundElement.getTextContent().trim()) );
+				}
+				catch( NumberFormatException noBound )
+				{
+					// left at the default: the model doesn't say
+				}
+			}
+
+			fom.addDimension( dimension );
+		}
+	}
+
+	/**
+	 * Read the dimensions an attribute or an interaction class lists:
+	 * <pre>
+	 * <dimensions>
+	 *    <dimension>Sector</dimension>
+	 *    ...
+	 * </dimensions>
+	 * </pre>
+	 * "NA" stands for none.
+	 */
+	private java.util.Set<String> extractDimensionNames( Element owner )
+	{
+		java.util.Set<String> names = new java.util.HashSet<String>();
+		Element dimensionsElement = FedHelpers.getFirstChildElement( owner, "dimensions" );
+		if( dimensionsElement == null )
+			return names;
+		
+		for( Element element : FedHelpers.getAllChildElements(dimensionsElement,"dimension") )
+		{
+			String name = element.getTextContent().trim();
+			if( name.isEmpty() == false && name.equals("NA") == false )
+				names.add( name );
+		}
+		
+		return names;
+	}
+
 	////////////////////////////////////////////////////////////////////////////////////////////
 	///////////////////////////////// Interaction Class Methods ////////////////////////////////
 	////////////////////////////////////////////////////////////////////////////////////////////
@@ -379,6 +450,9 @@ public class FOM
 			                                                                 interactionClassName );
 			if( interactionTransport != null )
 				interactionClass.setTransport( Transport.fromFomString(interactionTransport) );
+
+			// the dimensions the interaction class can be used with
+			interactionClass.setDimensions( extractDimensionNames(current) );
 
 			// get all the interaction parameters
 			extractParameters( interactionClass, current );

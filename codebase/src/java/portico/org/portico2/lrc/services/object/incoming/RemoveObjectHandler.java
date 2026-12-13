@@ -63,6 +63,7 @@ public class RemoveObjectHandler extends LRCMessageHandler
 
 		// remove the object
 		LOCInstance objectInstance = repository.deleteObject( objectHandle );
+		lrcState.getDdmManager().objectRemoved( objectHandle );
 		if( objectInstance != null && objectInstance.isDiscovered() )
 		{
 			// we had discovered the object, let request through to the callback handler

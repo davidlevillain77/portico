@@ -78,6 +78,7 @@ public class LRCState
 	
 	// DDM state entities //
 	private RegionStore regionStore;
+	private org.portico2.lrc.services.ddm.data.DdmManager ddmManager; // IEEE 1516-2010 regions
 	
 	// MOM Settings //
 	private boolean serviceReporting;
@@ -137,6 +138,7 @@ public class LRCState
 		
 		// Region Store //
 		this.regionStore = new RegionStore();
+		this.ddmManager = new org.portico2.lrc.services.ddm.data.DdmManager();
 		
 		// Pub&Sub settings //
 		this.interestManager = new InterestManager( null /*set on join*/, regionStore );
@@ -350,7 +352,8 @@ public class LRCState
 		    repository.saveState(),
 		    interestManager.saveState(),
 		    timeStatus,
-		    messageQueue.saveState() );
+		    messageQueue.saveState(),
+		    ddmManager.saveState() );
 	}
 
 	/**
@@ -385,6 +388,7 @@ public class LRCState
 		timeStatus.nextMessage   = then.nextMessage;
 		
 		messageQueue.restoreState( (java.util.List<org.portico.utils.messaging.PorticoMessage>)saved[4] );
+		ddmManager.restoreState( (Object[])saved[5] );
 	}
 	
 	/**
@@ -612,6 +616,12 @@ public class LRCState
 //		return this.ownershipManager;
 //	}
 //	
+	/** @return the regions of the local federate and what they are used for (IEEE 1516-2010) */
+	public org.portico2.lrc.services.ddm.data.DdmManager getDdmManager()
+	{
+		return this.ddmManager;
+	}
+
 	public RegionStore getRegionStore()
 	{
 		return this.regionStore;
