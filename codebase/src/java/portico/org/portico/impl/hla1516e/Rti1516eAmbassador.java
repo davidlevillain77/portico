@@ -5644,8 +5644,12 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "getFederateHandle()" );
-		return null;
+		helper.checkJoined();
+		// only our own name can be resolved locally
+		if( theName != null && theName.equals(helper.getState().getFederateName()) )
+			return new HLA1516eHandle( helper.getState().getFederateHandle() );
+
+		throw new NameNotFound( "No known federate with name: " + theName );
 	}
 
 	// 10.5
@@ -5657,8 +5661,11 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           RTIinternalError
 	{
 		helper.checkJoined();
+		// only our own handle can be resolved locally
+		if( HLA1516eHandle.fromHandle(theHandle) == helper.getState().getFederateHandle() )
+			return helper.getState().getFederateName();
 
-return "";
+		return "";
 // TODO FIXME
 //		// get a reference to all the known federates
 //		int handle = HLA1516eHandle.validatedHandle( theHandle );
@@ -5754,7 +5761,11 @@ return "";
 		       RTIinternalError
 	{
 		helper.checkJoined();
-		return null;
+		LOCInstance known = helper.getState().getRepository().getObject( theName );
+		if( known == null )
+			throw new ObjectInstanceNotKnown( "name: " + theName );
+
+		return new HLA1516eHandle( known.getHandle() );
 		
 //		OCInstance instance = helper.getState().getRepository().getInstance( theName );
 //		if( instance == null )
@@ -6037,8 +6048,13 @@ return "";
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "getOrderType()" );
-		return null;
+		helper.checkJoined();
+		if( "HLAreceive".equalsIgnoreCase(theName) || "Receive".equalsIgnoreCase(theName) )
+			return OrderType.RECEIVE;
+		else if( "HLAtimestamp".equalsIgnoreCase(theName) || "TimeStamp".equalsIgnoreCase(theName) )
+			return OrderType.TIMESTAMP;
+
+		throw new InvalidOrderName( "name: " + theName );
 	}
 
 	// 10.20
@@ -6048,8 +6064,13 @@ return "";
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "getOrderName()" );
-		return null;
+		helper.checkJoined();
+		if( theType == OrderType.RECEIVE )
+			return "HLAreceive";
+		else if( theType == OrderType.TIMESTAMP )
+			return "HLAtimestamp";
+
+		throw new InvalidOrderType( "type: " + theType );
 	}
 
 	// 10.21
@@ -6059,8 +6080,13 @@ return "";
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "getTransportationTypeHandle()" );
-		return null;
+		helper.checkJoined();
+		if( "HLAreliable".equalsIgnoreCase(theName) )
+			return HLA1516eTransportationTypeHandleFactory.RELIABLE;
+		else if( "HLAbestEffort".equalsIgnoreCase(theName) )
+			return HLA1516eTransportationTypeHandleFactory.BEST_EFFORT;
+
+		throw new InvalidTransportationName( "name: " + theName );
 	}
 
 	// 10.22
@@ -6070,8 +6096,13 @@ return "";
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "getTransportationTypeName()" );
-		return null;
+		helper.checkJoined();
+		if( HLA1516eTransportationTypeHandleFactory.RELIABLE.equals(theHandle) )
+			return "HLAreliable";
+		else if( HLA1516eTransportationTypeHandleFactory.BEST_EFFORT.equals(theHandle) )
+			return "HLAbestEffort";
+
+		throw new InvalidTransportationType( "handle: " + theHandle );
 	}
 
 	// 10.23

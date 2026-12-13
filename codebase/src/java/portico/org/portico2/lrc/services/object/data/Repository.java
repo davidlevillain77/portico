@@ -70,6 +70,20 @@ public class Repository
 		return this.discovered.get( objectHandle );
 	}
 	
+	/**
+	 * Returns the known {@link LOCInstance} with the given name (or null if there isn't one).
+	 */
+	public LOCInstance getObject( String objectName )
+	{
+		for( LOCInstance instance : this.discovered.values() )
+		{
+			if( instance.getName().equals(objectName) )
+				return instance;
+		}
+
+		return null;
+	}
+
 	public LOCInstance deleteObject( int objectHandle )
 	{
 		return this.discovered.remove( objectHandle );

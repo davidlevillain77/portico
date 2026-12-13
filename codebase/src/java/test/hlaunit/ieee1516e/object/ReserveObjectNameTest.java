@@ -15,6 +15,8 @@
 package hlaunit.ieee1516e.object;
 
 import hla.rti1516e.ObjectClassHandle;
+import org.testng.Assert;
+import hla.rti1516e.ObjectInstanceHandle;
 import hla.rti1516e.exceptions.IllegalName;
 import hlaunit.ieee1516e.common.Abstract1516eTest;
 import hlaunit.ieee1516e.common.TestFederate;
@@ -104,6 +106,35 @@ public class ReserveObjectNameTest extends Abstract1516eTest
 	{
 		defaultFederate.rtiamb.reserveObjectInstanceName( "myObject" );
 		defaultFederate.fedamb.waitForObjectNameReservationSuccess( "myObject" );
+	}
+
+	//////////////////////////////////////////////////////////
+	// TEST: (valid) testRegisterWithReservedNameKeepsName() //
+	//////////////////////////////////////////////////////////
+	/**
+	 * An object registered with a reserved name must answer that name (and be found by it),
+	 * for the federate that registered it and for the one that discovers it.
+	 */
+	@Test
+	public void testRegisterWithReservedNameKeepsName() throws Exception
+	{
+		defaultFederate.rtiamb.reserveObjectInstanceName( "myObject" );
+		defaultFederate.fedamb.waitForObjectNameReservationSuccess( "myObject" );
+
+		ObjectInstanceHandle theObject =
+			defaultFederate.rtiamb.registerObjectInstance( classHandle, "myObject" );
+		Assert.assertEquals( defaultFederate.rtiamb.getObjectInstanceName(theObject), "myObject" );
+		Assert.assertEquals( defaultFederate.rtiamb.getObjectInstanceHandle("myObject"), theObject );
+
+		secondFederate.fedamb.waitForDiscovery( TypeFactory.getObjectHandle(theObject) );
+		Assert.assertEquals( secondFederate.rtiamb.getObjectInstanceName(theObject), "myObject" );
+		Assert.assertEquals( secondFederate.rtiamb.getObjectInstanceHandle("myObject"), theObject );
+
+		// an object registered without a name gets one from the RTI
+		ObjectInstanceHandle unnamed = defaultFederate.rtiamb.registerObjectInstance( classHandle );
+		String generated = defaultFederate.rtiamb.getObjectInstanceName( unnamed );
+		Assert.assertNotNull( generated );
+		Assert.assertFalse( generated.isEmpty() );
 	}
 
 	///////////////////////////////////////////////////////////
