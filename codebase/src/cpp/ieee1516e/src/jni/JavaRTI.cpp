@@ -87,6 +87,19 @@ int JavaRTI::getId()
  */
 void JavaRTI::exceptionCheck()
 {
+	// The Java side reports its exceptions through pushException(), but an error it does
+	// not catch (a linkage error for example) is left pending in the JVM. Print it, clear
+	// it and report it, rather than carry on with a JVM that refuses further calls.
+	JNIEnv *jnienv = getJniEnvironment();
+	if( jnienv != NULL && jnienv->ExceptionCheck() )
+	{
+		this->logger->error( "Uncaught Java error during an RTI call (details on stderr)" );
+		jnienv->ExceptionDescribe();
+		jnienv->ExceptionClear();
+		if( this->eName.empty() )
+			throw RTIinternalError( L"Uncaught Java error during the RTI call (see the console output)" );
+	}
+
 	// check locally to see if there was an exception received
 	if( this->eName.empty() )
 		return;

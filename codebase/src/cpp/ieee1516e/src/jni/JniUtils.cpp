@@ -31,7 +31,15 @@ Logger* JniUtils::logger = new Logger( "jni" );
 //------------------------------------------------------------------------------------------
 string JniUtils::toString( JNIEnv *jnienv, jstring javaString )
 {
+	// a null reference is what a call returns when the Java side threw: give back an
+	// empty string and let the exception check that follows report the problem
+	if( javaString == NULL )
+		return string();
+
 	const char *temp = jnienv->GetStringUTFChars( javaString, NULL );
+	if( temp == NULL )
+		return string();
+
 	string converted( temp );
 	jnienv->ReleaseStringUTFChars( javaString, temp );
 	return converted;
@@ -39,13 +47,21 @@ string JniUtils::toString( JNIEnv *jnienv, jstring javaString )
 
 wstring JniUtils::toWideString( JNIEnv *jnienv, jstring javaString )
 {
+	// a null reference is what a call returns when the Java side threw: give back an
+	// empty string and let the exception check that follows report the problem
+	if( javaString == NULL )
+		return wstring();
+
+	// the characters are not guaranteed to be terminated, so go by the length
+	jsize length = jnienv->GetStringLength( javaString );
 	const jchar *characters = jnienv->GetStringChars( javaString, NULL );
-	const jchar *pointer = characters;
+	if( characters == NULL )
+		return wstring();
+
 	wstring wideload;
-	while( *pointer )
-	{
-		wideload += *(pointer++);
-	}
+	wideload.reserve( length );
+	for( jsize i = 0; i < length; i++ )
+		wideload += (wchar_t)characters[i];
 	
 	jnienv->ReleaseStringChars( javaString, characters );
 	return wideload;
