@@ -72,6 +72,15 @@ public class LRC
 
 	// Callback Processing //
 	private Thread immediateCallbackDispatcher;
+
+	// Serializes the services the federate invokes with the processing of what the RTI sends
+	// when callbacks are delivered immediately. Without it the callback thread can process a
+	// notice that follows from a service call (the discovery that follows a subscription, a
+	// request about an object being registered) before that call has finished recording its
+	// result locally, and the notice is then thrown away. It is released while the federate's
+	// own callback code runs, so that this code cannot deadlock with the federate's threads.
+	private final java.util.concurrent.locks.ReentrantLock serviceLock =
+		new java.util.concurrent.locks.ReentrantLock();
 	
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -462,6 +471,18 @@ public class LRC
 			return;
 		}
 
+		// Likewise, what is addressed to a federation is of no use while we are not joined
+		// to one: there is no object model or subscription to hold it against.
+		if( state.isJoined() == false && forFederation != PorticoConstants.NULL_HANDLE )
+		{
+			if( logger.isDebugEnabled() )
+			{
+				logger.debug( "Dropped message ["+message.getType()+"] for federation ["+forFederation+
+				              "]: not joined to a federation" );
+			}
+			return;
+		}
+
 		// pass the message to the callback sink //
 		try
 		{
@@ -573,6 +594,15 @@ public class LRC
 	public LRCConnection getConnection()
 	{
 		return this.connection2;
+	}
+
+	/**
+	 * @return The lock that serializes the federate's service calls with the processing of
+	 *         incoming messages by the immediate callback thread
+	 */
+	public java.util.concurrent.locks.ReentrantLock getServiceLock()
+	{
+		return this.serviceLock;
 	}
 
 	public MessageSink getOutgoingSink()
@@ -742,7 +772,15 @@ public class LRC
 					{
 						try
 						{
-							tickProcess( message );
+							serviceLock.lock();
+							try
+							{
+								tickProcess( message );
+							}
+							finally
+							{
+								serviceLock.unlock();
+							}
 						}
 						catch( Exception e )
 						{

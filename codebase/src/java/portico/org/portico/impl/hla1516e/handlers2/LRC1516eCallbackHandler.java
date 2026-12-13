@@ -54,6 +54,14 @@ public abstract class LRC1516eCallbackHandler extends LRCMessageHandler
 	@Override
 	public void process( MessageContext context ) throws JException
 	{
+		// The federate's code must not run under the LRC's service lock: it could wait for
+		// something one of the federate's own threads holds while that thread is waiting
+		// for the lock inside a service call. Let go of it for the time of the callback.
+		java.util.concurrent.locks.ReentrantLock lock = super.lrc.getServiceLock();
+		int holds = lock.getHoldCount();
+		for( int i = 0; i < holds; i++ )
+			lock.unlock();
+
 		try
 		{
 			callback( context );
@@ -61,6 +69,11 @@ public abstract class LRC1516eCallbackHandler extends LRCMessageHandler
 		catch( Exception e )
 		{
 			logger.warn( "{CALLBACK} Federate threw exception: "+e.getMessage(), e );
+		}
+		finally
+		{
+			for( int i = 0; i < holds; i++ )
+				lock.lock();
 		}
 	}
 	

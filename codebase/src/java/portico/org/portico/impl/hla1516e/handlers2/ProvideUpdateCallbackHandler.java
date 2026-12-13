@@ -70,13 +70,21 @@ public class ProvideUpdateCallbackHandler extends LRC1516eCallbackHandler
 
 		// Remove attributes from the callback that are not owned by this federate
 		LOCInstance object = helper.getState().getRepository().getObject(request.getObjectId());
+		if( object == null )
+		{
+			// we don't know (or no longer know) this object: nothing we could provide
+			logger.debug( "DISCARD provideAttributeValueUpdate(object="+objectHandle+"): unknown object" );
+			context.success();
+			return;
+		}
 
 		Iterator<AttributeHandle> ahsIterator = ahs.iterator();
 		while ( ahsIterator.hasNext() ) {
 			AttributeHandle attributeHandle = ahsIterator.next();
 			int attributeHandleInt = HLA1516eHandle.fromHandle(attributeHandle);
 
-			if ( !object.getAttribute(attributeHandleInt).isOwnedBy(helper.getState().getFederateHandle()) ) {
+			if ( object.getAttribute(attributeHandleInt) == null ||
+			     !object.getAttribute(attributeHandleInt).isOwnedBy(helper.getState().getFederateHandle()) ) {
 				ahsIterator.remove();
 			}
 		}

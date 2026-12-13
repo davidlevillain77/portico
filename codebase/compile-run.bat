@@ -26,11 +26,14 @@ if defined VS170COMNTOOLS goto vsok
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 if not exist "%VSWHERE%" goto novs
 for /f "usebackq delims=" %%I in (`"%VSWHERE%" -version [17.0^,18.0^) -products * -latest -property installationPath`) do set "VS170COMNTOOLS=%%I\Common7\Tools\"
+rem No Visual Studio 2022: a Visual Studio 2026 (v18) builds the same libraries.
+if defined VS170COMNTOOLS goto vsok
+for /f "usebackq delims=" %%I in (`"%VSWHERE%" -version [18.0^,19.0^) -products * -latest -property installationPath`) do set "VS170COMNTOOLS=%%I\Common7\Tools\"
 :vsok
 if defined VS170COMNTOOLS echo Using Visual Studio tools: %VS170COMNTOOLS%
 if defined VS170COMNTOOLS goto pull
 :novs
-echo [WARNING] Visual Studio 2022 was not found: the C++ libraries will be skipped.
+echo [WARNING] Visual Studio 2022 or 2026 was not found: the C++ libraries will be skipped.
 
 rem --- 3. Latest sources ------------------------------------------------------
 :pull

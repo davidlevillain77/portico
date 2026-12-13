@@ -136,8 +136,14 @@ public class Impl1516eHelper implements ISpecHelper
 	                     String localSettingsDesignator )
 		throws AlreadyConnected, ConnectionFailed, RTIinternalError
 	{
-		// if we don't have an LRC yet, initialize one
-		if( lrc == null )
+		// If we don't have an LRC yet, initialize one. If we have one from an earlier
+		// connection that has since been closed and the federate designates local settings,
+		// build a new one: the settings (the address of the RTI in particular) may differ.
+		boolean redesignated = lrc != null &&
+		                       lrc.isConnected() == false &&
+		                       localSettingsDesignator != null &&
+		                       localSettingsDesignator.trim().isEmpty() == false;
+		if( lrc == null || redesignated )
 		{
 			Properties overrides = new Properties();
 			
@@ -211,7 +217,17 @@ public class Impl1516eHelper implements ISpecHelper
 	
 	public void processMessage( MessageContext context ) throws Exception
 	{
-		this.lrc.getOutgoingSink().process( context );
+		// see LRC#getServiceLock(): keeps the immediate callback thread from running ahead
+		// of the service call that is in progress
+		this.lrc.getServiceLock().lock();
+		try
+		{
+			this.lrc.getOutgoingSink().process( context );
+		}
+		finally
+		{
+			this.lrc.getServiceLock().unlock();
+		}
 	}
 	
 	public LRCState getState()

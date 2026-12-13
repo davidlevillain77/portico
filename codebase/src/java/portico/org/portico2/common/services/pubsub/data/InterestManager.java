@@ -1204,6 +1204,9 @@ public class InterestManager implements SaveRestoreTarget
 	 */
 	public ICInterest getSubscribedInteractionInterest( int federateHandle, int initialClass )
 	{
+		if( fom == null )
+			return null; // not joined: there is no subscription to speak of
+
 		// get the metadata for the original class so we can return it if necessary
 		ICMetadata clazz = fom.getInteractionClass( initialClass );
 		if( clazz == null )
