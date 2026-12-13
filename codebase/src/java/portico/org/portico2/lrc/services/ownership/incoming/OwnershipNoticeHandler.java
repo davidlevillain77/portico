@@ -55,6 +55,27 @@ public class OwnershipNoticeHandler extends LRCMessageHandler
 	public void process( MessageContext context ) throws JException
 	{
 		PorticoMessage notice = context.getRequest();
+
+		// the RTI changed the owner of attributes on its own (MOM): every LRC takes note
+		if( notice instanceof org.portico2.common.services.ownership.msg.OwnershipChanged )
+		{
+			org.portico2.common.services.ownership.msg.OwnershipChanged changed =
+				(org.portico2.common.services.ownership.msg.OwnershipChanged)notice;
+			LOCInstance instance = repository.getObject( changed.getObjectHandle() );
+			if( instance != null )
+			{
+				for( int attribute : changed.getAttributeHandles() )
+				{
+					LACInstance attributeInstance = instance.getAttribute( attribute );
+					if( attributeInstance != null )
+						attributeInstance.setOwner( changed.getOwner() );
+				}
+			}
+
+			context.success();
+			return;
+		}
+
 		vetoUnlessForUs( notice );
 
 		if( logger.isDebugEnabled() )

@@ -114,8 +114,8 @@ public class DoubleTimeInterval implements HLAfloat64Interval
 
 	public void encode( byte[] buffer, int offset ) throws CouldNotEncode
 	{
-		BitHelpers.putDoubleBE( 8, buffer, offset );            // size
-		BitHelpers.putDoubleBE( this.time, buffer, offset );    // value
+		BitHelpers.putIntBE( 8, buffer, offset );                 // size
+		BitHelpers.putDoubleBE( this.time, buffer, offset + 4 );  // value
 	}
 
 	public double getValue()

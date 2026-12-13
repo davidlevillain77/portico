@@ -303,6 +303,9 @@ public class Federation
 	 */
 	public void destroyedFederation()
 	{
+		// Stop the periodic MOM reports
+		this.momManager.shutdown();
+
 		// Stop the outgoing queue processor
 		logger.debug( "Interrupting the outgoing message processor thread" );
 		this.outgoingProcessor.interrupt();

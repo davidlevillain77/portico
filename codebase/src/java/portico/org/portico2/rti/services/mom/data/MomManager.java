@@ -81,6 +81,10 @@ public class MomManager implements SaveRestoreTarget
 	// to create the MomFedeate objects, but we don't want to send discovery notices.
 	private boolean isRestore;
 
+	// the periodic reports asked for with HLAsetTiming, by federate handle
+	private java.util.Timer reportTimer;
+	private Map<Integer,java.util.TimerTask> reports = new HashMap<>();
+
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
 	//----------------------------------------------------------
@@ -201,6 +205,68 @@ public class MomManager implements SaveRestoreTarget
 		}
 	}
 	
+	/**
+	 * From now on, send the attributes of the MOM object of the federate every so many
+	 * seconds to those who subscribe to them (the MOM interaction <code>HLAsetTiming</code>).
+	 * 
+	 * @param seconds the period, or 0 to stop the periodic reports
+	 */
+	public synchronized void setReportPeriod( final int federateHandle, int seconds )
+	{
+		java.util.TimerTask previous = reports.remove( federateHandle );
+		if( previous != null )
+			previous.cancel();
+
+		if( !this.enabled || seconds <= 0 )
+			return;
+
+		java.util.TimerTask report = new java.util.TimerTask()
+		{
+			public void run()
+			{
+				// like everything that touches the federation, with the federation locked
+				synchronized( federation )
+				{
+					try
+					{
+						reportFederate( federateHandle );
+					}
+					catch( Exception e )
+					{
+						logger.warn( "Periodic MOM report of federate "+federateHandle+" failed", e );
+					}
+				}
+			}
+		};
+
+		if( reportTimer == null )
+			reportTimer = new java.util.Timer( "mom-reports-"+federation.getFederationName(), true );
+
+		reports.put( federateHandle, report );
+		reportTimer.schedule( report, seconds * 1000L, seconds * 1000L );
+	}
+
+	/** Send all the attributes of the MOM object of the federate to those who subscribe to them */
+	private void reportFederate( int federateHandle )
+	{
+		MomFederate federate = isRestoring() ? null : momFederation.getFederate( federateHandle );
+		if( federate == null )
+			return;
+
+		ROCInstance instance = federation.getRepository().getObject( federate.getFederateObjectInstanceHandle() );
+		if( instance != null && instance.getDiscoverers().isEmpty() == false )
+			updateMomObject( instance.getHandle(), instance.getRegisteredType().getAllAttributeHandles() );
+	}
+
+	/** The federation is gone: stop what runs on its behalf */
+	public synchronized void shutdown()
+	{
+		reports.clear();
+		if( reportTimer != null )
+			reportTimer.cancel();
+		reportTimer = null;
+	}
+
 	////////////////////////////////////////////////////////////////////////////////////////
 	///  Federation Event Handlers   ///////////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////////////////////////
@@ -227,6 +293,7 @@ public class MomManager implements SaveRestoreTarget
 		                                           federation.getHlaVersion(),
 		                                           federation.getTimeManager(),
 		                                           this.logger );
+		momFederate.setFederation( this.federation );
 		this.momFederation.addFederate( momFederate );
 
 		if( this.isRestoring() )
@@ -267,6 +334,7 @@ public class MomManager implements SaveRestoreTarget
 
 		// Remove federate object from our internal mom federation
 		int federateHandle = federate.getFederateHandle();
+		setReportPeriod( federateHandle, 0 );
 		MomFederate removed = this.momFederation.removeFederate( federateHandle );
 
 		// Remove the federate object instance from the repository

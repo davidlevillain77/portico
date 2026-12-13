@@ -57,6 +57,7 @@ public class MomFederate
 	private Logger momLogger;
 	private HLAVersion version;
 	private TimeManager timeManager;
+	private org.portico2.rti.federation.Federation federation;
 	private Map<String,Function<ACMetadata,byte[]>> attributeEncoders;
 
 	//----------------------------------------------------------
@@ -81,7 +82,6 @@ public class MomFederate
 		this.attributeEncoders.put( "HLAfederateType", this::getFederateType );
 		this.attributeEncoders.put( "HLAfederateHost", this::getFederateHost );
 		this.attributeEncoders.put( "HLARTIversion", this::getRTIversion );
-		this.attributeEncoders.put( "HLAFEDid", this::getFEDid );
 		this.attributeEncoders.put( "HLAFOMmoduleDesignatorList", this::getFomModuleDesignatorList );
 		this.attributeEncoders.put( "HLAtimeConstrained", this::getTimeConstrained );
 		this.attributeEncoders.put( "HLAtimeRegulating", this::getTimeRegulating );
@@ -93,8 +93,8 @@ public class MomFederate
 		this.attributeEncoders.put( "HLALBTS", this::getLBTS );
 		this.attributeEncoders.put( "HLAGALT", this::getGALT );
 		this.attributeEncoders.put( "HLALITS", this::getMinNextEventTime );
-		this.attributeEncoders.put( "HLAROlength", this::getROlength );
-		this.attributeEncoders.put( "HLATSOlength", this::getTSOlength );
+		// HLAROlength and HLATSOlength: the queues are in the LRC of the federate, the RTI has
+		// no value for them and leaves them out of the updates
 		this.attributeEncoders.put( "HLAreflectionsReceived", this::getReflectionsReceived );
 		this.attributeEncoders.put( "HLAupdatesSent", this::getUpdatesSent );
 		this.attributeEncoders.put( "HLAinteractionsReceived", this::getInteractionsReceived );
@@ -110,8 +110,8 @@ public class MomFederate
 		this.attributeEncoders.put( "HLAtimeAdvancingTime", this::getTimeAdvancingTime );
 		
 		// Not yet supported...
-		// this.attributeEncoders.put( "ConveyRegionDesignatorSets", this::get );
-		// this.attributeEncoders.put( "ConveyProducingFederate", this:: );
+		this.attributeEncoders.put( "HLAconveyRegionDesignatorSets", this::getSwitchDisabled );
+		this.attributeEncoders.put( "HLAconveyProducingFederate", this::getSwitchDisabled );
 	}
 
 	//----------------------------------------------------------
@@ -267,14 +267,30 @@ public class MomFederate
 		return MomEncodingHelpers.encode( type, status.isAsynchronous() );
 	}
 
-	private byte[] getFederateState( ACMetadata metadata )
+	/** The federation the federate is in: what the save and restore state comes from */
+	public void setFederation( org.portico2.rti.federation.Federation federation )
 	{
-		return notYetSupported( "HLAfederateState" );
+		this.federation = federation;
 	}
 
+	/** HLAfederateState: 1 active, 3 save in progress, 5 restore in progress */
+	private byte[] getFederateState( ACMetadata metadata )
+	{
+		int state = federation == null ? 1 : federation.getSaveRestoreService().getMomFederateState();
+		return MomEncodingHelpers.encode( metadata.getDatatype(), state );
+	}
+
+	/** HLAtimeState: 0 time granted, 1 time advancing */
 	private byte[] getTimeManagerState( ACMetadata metadata )
 	{
-		return notYetSupported( "HLAtimeManagerState" );
+		return MomEncodingHelpers.encode( metadata.getDatatype(),
+		                                  timeManager.isAdvancing(getFederateHandle()) ? 1 : 0 );
+	}
+
+	/** The switches this RTI doesn't implement are always off */
+	private byte[] getSwitchDisabled( ACMetadata metadata )
+	{
+		return MomEncodingHelpers.encode( metadata.getDatatype(), false );
 	}
 
 	private byte[] getFederateTime( ACMetadata metadata )
@@ -297,12 +313,12 @@ public class MomFederate
 
 	private byte[] getMinNextEventTime( ACMetadata metadata )
 	{
-		return notYetSupported("HLALITS");
+		return MomEncodingHelpers.encode( metadata.getDatatype(), timeManager.getLITS(getFederateHandle()) );
 	}
 	
 	private byte[] getGALT( ACMetadata metadata )
 	{
-		return notYetSupported("HLAGALT");
+		return MomEncodingHelpers.encode( metadata.getDatatype(), timeManager.getGALT(getFederateHandle()) );
 	}
 
 	private byte[] getROlength( ACMetadata metadata )

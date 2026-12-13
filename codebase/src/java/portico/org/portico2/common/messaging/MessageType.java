@@ -96,6 +96,7 @@ public enum MessageType
 	DivestConfirmation      ( (short)108 ),
 	QueryOwnership          ( (short)109 ),
 	QueryOwnershipResponse  ( (short)110 ),
+	OwnershipChanged        ( (short)111 ),
 	
 	// Time Management (120-139)
 	EnableTimeConstrained   ( (short)120 ),
@@ -121,7 +122,8 @@ public enum MessageType
 	
 	// Management Object Model (150-159)
 	SetServiceReporting     ( (short)150 ),
-	SetExceptionReporting   ( (short)151 );
+	SetExceptionReporting   ( (short)151 ),
+	MomServiceRequest       ( (short)152 );
 	
 	// Reserved for future use (160-253)
 	

@@ -74,7 +74,6 @@ public class MomFederation
 		this.attributeEncoders.put( "HLAfederationName", this::getFederationName );
 		this.attributeEncoders.put( "HLAfederatesInFederation", this::getFederatesInFederation );
 		this.attributeEncoders.put( "HLARTIversion", this::getRtiVersion );
-		this.attributeEncoders.put( "HLAFEDid", this::getFedID );
 		this.attributeEncoders.put( "HLAMIMdesignator", this::getMimDesignator );
 		this.attributeEncoders.put( "HLAFOMmoduleDesignatorList", this::getFomModuleDesignatorList );
 		this.attributeEncoders.put( "HLAcurrentFDD", this::getCurrentFdd );
@@ -208,7 +207,7 @@ public class MomFederation
 
 	private byte[] getMimDesignator( ACMetadata metadata )
 	{
-		return notYetSupported( "HLAMIMDesignator" );
+		return MomEncodingHelpers.encode( metadata.getDatatype(), "HLAstandardMIM" );
 	}
 
 	private byte[] getFomModuleDesignatorList( ACMetadata metadata )
@@ -236,7 +235,7 @@ public class MomFederation
 	private byte[] getTimeImplementationName( ACMetadata metadata )
 	{
 		// We currently don't track time implementation. All time values are doubles internally
-		return notYetSupported( "HLAtimeImplementationName" );
+		return MomEncodingHelpers.encode( metadata.getDatatype(), "HLAfloat64Time" );
 	}
 
 	private byte[] getFedID( ACMetadata metadata )
@@ -247,34 +246,36 @@ public class MomFederation
 	
 	private byte[] getLastSaveName( ACMetadata metadata )
 	{
-		return notYetSupported( "HLAlastSaveName" );
+		return MomEncodingHelpers.encode( metadata.getDatatype(), federation.getSaveRestoreService().getLastSaveName() );
 	}
 	
 	private byte[] getLastSaveTime( ACMetadata metadata )
 	{
 		//return JEncodingHelpers.encodeDouble( 0.0 );
-		return notYetSupported( "HLAlastSaveTime" );
+		return MomEncodingHelpers.encode( metadata.getDatatype(), federation.getSaveRestoreService().getLastSaveTime() );
 	}
 	
 	private byte[] getNextSaveName( ACMetadata metadata )
 	{
-		return notYetSupported( "HLAnextSaveName" );
+		return MomEncodingHelpers.encode( metadata.getDatatype(), federation.getSaveRestoreService().getNextSaveName() );
 	}
 	
 	private byte[] getNextSaveTime( ACMetadata metadata )
 	{
 		//return JEncodingHelpers.encodeDouble( 0.0 );
-		return notYetSupported( "HLAnextSaveTime" );
+		return MomEncodingHelpers.encode( metadata.getDatatype(), federation.getSaveRestoreService().getNextSaveTime() );
 	}
 	
 	private byte[] getConveyRegionDesignatorSets( ACMetadata metadata )
 	{
-		return notYetSupported( "HLAconveyRegionDesignatorSets" );
+		// not implemented by this RTI: always off
+		return MomEncodingHelpers.encode( metadata.getDatatype(), false );
 	}
 	
 	private byte[] getAutoProvide( ACMetadata metadata )
 	{
-		return notYetSupported( "HLAautoProvide" );
+		// not implemented by this RTI: always off
+		return MomEncodingHelpers.encode( metadata.getDatatype(), false );
 	}
 	
 	private byte[] notYetSupported( String property )

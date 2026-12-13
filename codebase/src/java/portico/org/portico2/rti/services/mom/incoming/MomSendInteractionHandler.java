@@ -34,7 +34,9 @@ import org.portico.lrc.model.XmlRenderer;
 import org.portico.utils.messaging.PorticoMessage;
 import org.portico2.common.PorticoConstants;
 import org.portico2.common.messaging.MessageContext;
+import org.portico2.common.services.mom.msg.MomServiceRequest;
 import org.portico2.common.services.mom.msg.SetExceptionReporting;
+import org.portico2.common.services.ownership.msg.OwnershipChanged;
 import org.portico2.common.services.mom.msg.SetServiceReporting;
 import org.portico2.common.services.object.msg.SendInteraction;
 import org.portico2.common.services.pubsub.data.InterestManager;
@@ -86,6 +88,7 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 	//----------------------------------------------------------
 	private Map<Integer,ConsumerWithException<Map<String,Object>,MomException>> handlers;
 	private boolean supportsMomException;
+	private int requester;   // the federate that sent the interaction being processed
 	private ICMetadata reportMomExceptionMetadata;
 	private PCMetadata federateMetadata;
 	private PCMetadata serviceMetadata;
@@ -130,9 +133,25 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 		this.registerMomInteractionHandler( "HLAmanager.HLAfederate.HLArequest.HLArequestFOMmoduleData", 
 		                                    this::handleFederateRequestFomModuleData );
 		
+		this.registerMomInteractionHandler( "HLAmanager.HLAfederate.HLAadjust.HLAsetTiming",
+		                                    this::handleFederateSetTiming );
+		this.registerMomInteractionHandler( "HLAmanager.HLAfederate.HLAadjust.HLAmodifyAttributeState",
+		                                    this::handleFederateModifyAttributeState );
+		this.registerMomInteractionHandler( "HLAmanager.HLAfederate.HLAadjust.HLAsetSwitches",
+		                                    this::handleSetSwitches );
+
+		// HLAfederate.HLAservice: services invoked on behalf of another federate
+		for( String service : SERVICES )
+		{
+			this.registerMomInteractionHandler( "HLAmanager.HLAfederate.HLAservice."+service,
+			                                    params -> handleFederateService(service,params) );
+		}
+
 		//
 		// HLAfederation
 		//
+		this.registerMomInteractionHandler( "HLAmanager.HLAfederation.HLAadjust.HLAsetSwitches",
+		                                    this::handleSetSwitches );
 		this.registerMomInteractionHandler( "HLAmanager.HLAfederation.HLArequest.HLArequestSynchronizationPoints", 
 		                                    this::handleFederationRequestSynchronizationPoints );
 		this.registerMomInteractionHandler( "HLAmanager.HLAfederation.HLArequest.HLArequestSynchronizationPointStatus", 
@@ -157,6 +176,17 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 	@Override
 	public void process( MessageContext context ) throws JException
 	{
+		// the LRC of a federate could not invoke a service that was asked on its behalf
+		if( context.getRequest() instanceof MomServiceRequest )
+		{
+			MomServiceRequest failed = (MomServiceRequest)context.getRequest();
+			reportMomException( failed.getRequester(),
+			                    "HLAinteractionRoot.HLAmanager.HLAfederate.HLAservice."+failed.getService(),
+			                    new MomException(failed.getFailure(),false) );
+			context.success();
+			return;
+		}
+
 		ObjectModel objectModel = federation.getFOM();
 		SendInteraction request = context.getRequest( SendInteraction.class );
 		
@@ -232,6 +262,100 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 		}
 	}
 	
+	/**
+	 * HLAsetTiming: how often the attributes of the MOM object of the federate are sent to
+	 * those who subscribe to them. A period of 0 stops the periodic reports.
+	 */
+	private void handleFederateSetTiming( Map<String,Object> requestParams ) throws MomException
+	{
+		Federate federate = getRequestFederate( requestParams );
+		int period = (Integer)requestParams.get( "HLAreportPeriod" );
+		if( period < 0 )
+			throw new MomException( "invalid report period " + period, true );
+
+		momManager.setReportPeriod( federate.getFederateHandle(), period );
+		logger.debug( "MOM report period of " + federate.getFederateName() + " set to " + period + "s" );
+	}
+
+	/**
+	 * HLAmodifyAttributeState: make the federate the owner of an attribute, or take the
+	 * attribute away from it, without any of the ownership exchanges. As the standard has it,
+	 * no federate is called back; the LRCs are told so that they know who may update.
+	 */
+	private void handleFederateModifyAttributeState( Map<String,Object> requestParams ) throws MomException
+	{
+		Federate federate = getRequestFederate( requestParams );
+		int federateHandle = federate.getFederateHandle();
+		int objectHandle = (Integer)requestParams.get( "HLAobjectInstance" );
+		int attributeHandle = (Integer)requestParams.get( "HLAattribute" );
+		int state = (Integer)requestParams.get( "HLAattributeState" );
+		if( state != 0 && state != 1 )
+			throw new MomException( "invalid ownership state " + state, true );
+
+		ROCInstance instance = federation.getRepository().getObject( objectHandle );
+		if( instance == null )
+			throw new MomException( "unknown object instance " + objectHandle, true );
+
+		RACInstance attribute = instance.getAttribute( attributeHandle );
+		if( attribute == null )
+			throw new MomException( "object instance " + objectHandle + " has no attribute " + attributeHandle, true );
+
+		if( attribute.isOwnedByRti() )
+			throw new MomException( "attribute " + attributeHandle + " is owned by the RTI", false );
+
+		int owner;
+		if( state == 1 )
+			owner = federateHandle;
+		else if( attribute.isOwnedBy(federateHandle) )
+			owner = PorticoConstants.NULL_HANDLE;
+		else
+			return; // it doesn't own it as it is
+
+		if( attribute.getOwner() == owner )
+			return;
+
+		attribute.setOwner( owner );
+		Set<Integer> attributes = new java.util.HashSet<>();
+		attributes.add( attributeHandle );
+		queueBroadcast( new OwnershipChanged(objectHandle,attributes,owner) );
+		logger.info( "MOM: owner of attribute " + attributeHandle + " of object " + objectHandle +
+		             " is now " + (owner == PorticoConstants.NULL_HANDLE ? "nobody" : federate.getFederateName()) );
+	}
+
+	/**
+	 * HLAsetSwitches, for a federate or for the federation. The switches there are (convey
+	 * region designator sets, convey producing federate, auto-provide) are for things this
+	 * RTI doesn't do: they can be set to Disabled, which they are, and nothing else.
+	 */
+	private void handleSetSwitches( Map<String,Object> requestParams ) throws MomException
+	{
+		if( requestParams.containsKey("HLAfederate") )
+			getRequestFederate( requestParams );
+
+		for( Entry<String,Object> parameter : requestParams.entrySet() )
+		{
+			if( Boolean.TRUE.equals(parameter.getValue()) )
+				throw new MomException( "switch " + parameter.getKey() + " is not supported and can't be enabled", false );
+		}
+	}
+
+	/**
+	 * HLAfederate.HLAservice.*: invoke a service on behalf of a federate. The service is
+	 * invoked by the LRC of that federate, as if the federate had called it itself, so that
+	 * what the LRC knows stays in line. If the LRC can't, it says so and the failure is
+	 * reported with HLAreportMOMexception.
+	 */
+	private void handleFederateService( String service, Map<String,Object> requestParams ) throws MomException
+	{
+		Federate federate = getRequestFederate( requestParams );
+		if( UNSUPPORTED_SERVICES.contains(service) )
+			throw new MomException( "service " + service + " is not supported", false );
+
+		HashMap<String,Object> parameters = new HashMap<>( requestParams );
+		queueUnicast( new MomServiceRequest(service,parameters,this.requester), federate.getFederateHandle() );
+		logger.debug( "MOM: asked the LRC of " + federate.getFederateName() + " to invoke " + service );
+	}
+
 	private void handleFederateSetExceptionReporting( Map<String,Object> requestParams )
 		throws MomException
 	{
@@ -769,6 +893,7 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 			this.handlers.get( interactionId );
 		if( handler != null )
 		{
+			this.requester = request.getSourceFederate();
 			try
 			{
 				// Decode the incoming parameters. This will attempt to decode all parameter
@@ -787,7 +912,9 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 			{
 				// If an exception occurred, then send a ReportMomException interaction (if the
 				// current federation version allows it)
-				this.reportMomException( request, mie );
+				this.reportMomException( request.getSourceFederate(),
+				                         fom().getInteractionClass(interactionId).getQualifiedName(),
+				                         mie );
 			}
 		}
 		else
@@ -815,11 +942,8 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 	 * @param request the request that raised the exception
 	 * @param exception the exception that was raised
 	 */
-	private void reportMomException( SendInteraction request, MomException exception )
+	private void reportMomException( int requester, String service, MomException exception )
 	{
-		int requestId = request.getInteractionId();
-		ICMetadata requestMetadata = fom().getInteractionClass( requestId );
-		String service = requestMetadata.getQualifiedName();
 		String message = exception.getMessage();
 		
 		boolean paramError = exception.isParameterError();
@@ -829,7 +953,7 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 		{
 			HashMap<Integer,byte[]> params = new HashMap<Integer,byte[]>();
 			params.put( federateMetadata.getHandle(), 
-			            MomEncodingHelpers.encode(federateMetadata.getDatatype(), request.getSourceFederate()) );
+			            MomEncodingHelpers.encode(federateMetadata.getDatatype(), requester) );
 			params.put( serviceMetadata.getHandle(), 
 			            MomEncodingHelpers.encode(serviceMetadata.getDatatype(), service) );
 			params.put( exceptionMetadata.getHandle(), 
@@ -904,6 +1028,27 @@ public class MomSendInteractionHandler extends RTIMessageHandler
 	 * @param <T> the datatype the consumer accepts
 	 * @param <E> the checked exception that the consumer may throw
 	 */
+	/** The interactions of HLAmanager.HLAfederate.HLAservice */
+	private static final String[] SERVICES = {
+		"HLAresignFederationExecution", "HLAsynchronizationPointAchieved", "HLAfederateSaveBegun",
+		"HLAfederateSaveComplete", "HLAfederateRestoreComplete", "HLApublishObjectClassAttributes",
+		"HLAunpublishObjectClassAttributes", "HLApublishInteractionClass", "HLAunpublishInteractionClass",
+		"HLAsubscribeObjectClassAttributes", "HLAunsubscribeObjectClassAttributes",
+		"HLAsubscribeInteractionClass", "HLAunsubscribeInteractionClass", "HLAdeleteObjectInstance",
+		"HLAlocalDeleteObjectInstance", "HLArequestAttributeTransportationTypeChange",
+		"HLArequestInteractionTransportationTypeChange", "HLAunconditionalAttributeOwnershipDivestiture",
+		"HLAenableTimeRegulation", "HLAdisableTimeRegulation", "HLAenableTimeConstrained",
+		"HLAdisableTimeConstrained", "HLAtimeAdvanceRequest", "HLAtimeAdvanceRequestAvailable",
+		"HLAnextMessageRequest", "HLAnextMessageRequestAvailable", "HLAflushQueueRequest",
+		"HLAenableAsynchronousDelivery", "HLAdisableAsynchronousDelivery", "HLAmodifyLookahead",
+		"HLAchangeAttributeOrderType", "HLAchangeInteractionOrderType"
+	};
+
+	/** Those among them that are for services the RTI itself doesn't offer */
+	private static final Set<String> UNSUPPORTED_SERVICES = new java.util.HashSet<>( java.util.Arrays.asList(
+		"HLArequestAttributeTransportationTypeChange", "HLArequestInteractionTransportationTypeChange",
+		"HLAchangeAttributeOrderType", "HLAchangeInteractionOrderType") );
+
 	@FunctionalInterface
 	private interface ConsumerWithException<T,E extends Exception>
 	{

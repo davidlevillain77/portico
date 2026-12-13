@@ -79,6 +79,8 @@ public class SaveRestoreService
 	private String label;
 	private Double time;
 	private boolean failed;
+	private String lastSaveLabel;                 // the last save that succeeded
+	private Double lastSaveTime;
 	private final Map<Integer,Status> status;     // where each federate stands
 	private final Map<Integer,byte[]> lrcStates;  // what the LRCs sent with their completion
 
@@ -153,6 +155,7 @@ public class SaveRestoreService
 	private void initiateSave()
 	{
 		this.phase = Phase.SAVING;
+		momStateChanged();
 		this.failed = false;
 		this.status.clear();
 		this.lrcStates.clear();
@@ -220,6 +223,8 @@ public class SaveRestoreService
 			                                   federation.getSyncPointManager().saveState(),
 			                                   federation.getOwnershipService().saveState() );
 			saves.put( label, save );
+			this.lastSaveLabel = label;
+			this.lastSaveTime = time;
 			logger.info( "SAVE [%s] complete: %d federates, %d bytes of RTI state",
 			             label, save.federates.size(), save.rtiState.length );
 			endSave( null );
@@ -302,6 +307,7 @@ public class SaveRestoreService
 		// tell the federates, under the handles they have now
 		//
 		this.phase = Phase.RESTORING;
+		momStateChanged();
 		this.label = label;
 		this.failed = false;
 		this.status.clear();
@@ -499,6 +505,54 @@ public class SaveRestoreService
 		this.failed = false;
 		this.status.clear();
 		this.lrcStates.clear();
+		momStateChanged();
+	}
+
+	/** The federates are saving, restoring or back to normal: their MOM objects say so */
+	private void momStateChanged()
+	{
+		if( federation.getMomManager() == null )
+			return;
+
+		for( int federate : federation.getFederateHandles() )
+			federation.getMomManager().federateAttributesChanged( federate, "HLAfederateState" );
+	}
+
+	///////////////////////////////////////////////////////////////////////////////////////
+	///  What the MOM reports  ////////////////////////////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////////////////////
+	/** @return the HLAfederateState of the federates: 1 active, 3 saving, 5 restoring */
+	public int getMomFederateState()
+	{
+		if( phase == Phase.SAVING )
+			return 3;
+		else if( phase == Phase.RESTORING )
+			return 5;
+		else
+			return 1;
+	}
+
+	/** @return the label of the last successful save, or an empty string */
+	public String getLastSaveName()
+	{
+		return lastSaveLabel == null ? "" : lastSaveLabel;
+	}
+
+	/** @return the logical time of the last successful save, 0 if it had none */
+	public double getLastSaveTime()
+	{
+		return lastSaveTime == null ? 0.0 : lastSaveTime;
+	}
+
+	/** @return the label of the save that is scheduled for a later logical time, or an empty string */
+	public String getNextSaveName()
+	{
+		return phase == Phase.SAVE_SCHEDULED && label != null ? label : "";
+	}
+
+	public double getNextSaveTime()
+	{
+		return phase == Phase.SAVE_SCHEDULED && time != null ? time : 0.0;
 	}
 
 	private void checkNothingInProgress() throws JException

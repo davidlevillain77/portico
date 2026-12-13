@@ -46,6 +46,7 @@ import org.portico2.lrc.services.federation.incoming.ExtendFomHandler;
 import org.portico2.lrc.services.federation.outgoing.JoinFederationHandler;
 import org.portico2.lrc.services.federation.outgoing.ListFederationsHandler;
 import org.portico2.lrc.services.federation.outgoing.ResignFederationHandler;
+import org.portico2.lrc.services.mom.incoming.MomServiceRequestHandler;
 import org.portico2.lrc.services.mom.incoming.SetExceptionReportingHandler;
 import org.portico2.lrc.services.mom.incoming.SetServiceReportingHandler;
 import org.portico2.lrc.services.object.incoming.DiscoverObjectHandler;
@@ -254,6 +255,8 @@ public class LRCHandlerRegistry
 		// MOM
 		in.register( MessageType.SetServiceReporting,     new SetServiceReportingHandler() );
 		in.register( MessageType.SetExceptionReporting,   new SetExceptionReportingHandler() );
+		in.register( MessageType.MomServiceRequest,       new MomServiceRequestHandler() );
+		in.register( MessageType.OwnershipChanged,        new OwnershipNoticeHandler() );
 		
 		// Configure all the registered handlers
 		in.configure( settings );

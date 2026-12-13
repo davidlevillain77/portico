@@ -155,6 +155,7 @@ public class RTIHandlerRegistry
 		if( PorticoConstants.isMomEnabled() )
 		{
 			in.register( MessageType.SendInteraction, new MomSendInteractionHandler() );
+			in.register( MessageType.MomServiceRequest, new MomSendInteractionHandler() );
 			in.register( MessageType.UpdateAttributes, new MomUpdateAttributesHandler() );
 		}
 		

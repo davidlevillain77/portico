@@ -78,6 +78,11 @@ public class MomEncodingHelpers
 		
 		this.encoders = new HashMap<>();
 		this.encoders.put( "HLAASCIIstring", this::encodeAsciiString );
+		this.encoders.put( "HLAfederateState", this::encodeInt32BE );
+		this.encoders.put( "HLAtimeState", this::encodeInt32BE );
+		this.encoders.put( "HLAownership", this::encodeInt32BE );
+		this.encoders.put( "HLAseconds", this::encodeInt32BE );
+		this.encoders.put( "HLAswitch", this::encodeSwitch );
 		this.encoders.put( "HLAargumentList", this::encodeUnicodeStringVariableArray );
 		this.encoders.put( "HLAboolean", this::encodeBoolean );
 		this.encoders.put( "HLAcount", this::encodeInt32BE );
@@ -103,6 +108,17 @@ public class MomEncodingHelpers
 		this.decoders.put( "HLAhandle", this::decodeHandle );
 		this.decoders.put( "HLAindex", this::decodeInt32BE );
 		this.decoders.put( "HLAunicodeString", this::decodeUnicodeString );
+		this.decoders.put( "HLAtransportationName", this::decodeUnicodeString );
+		this.decoders.put( "HLAhandleList", this::decodeHandleList );
+		this.decoders.put( "HLAopaqueData", this::decodeOpaqueData );
+		this.decoders.put( "HLAlogicalTime", this::decodeTime );
+		this.decoders.put( "HLAtimeInterval", this::decodeTime );
+		this.decoders.put( "HLAswitch", this::decodeSwitch );
+		this.decoders.put( "HLAcount", this::decodeInt32BE );
+		this.decoders.put( "HLAseconds", this::decodeInt32BE );
+		this.decoders.put( "HLAresignAction", this::decodeInt32BE );
+		this.decoders.put( "HLAorderType", this::decodeInt32BE );
+		this.decoders.put( "HLAownership", this::decodeInt32BE );
 	}
 
 	//----------------------------------------------------------
@@ -421,6 +437,66 @@ public class MomEncodingHelpers
 		}
 	}
 	
+	/** HLAswitch: Enabled is 1 and Disabled is 0 */
+	public byte[] encodeSwitch( Object data )
+	{
+		if( data instanceof Boolean )
+			return encodeInt32BE( ((Boolean)data) ? 1 : 0 );
+		else
+			return encodeInt32BE( data );
+	}
+
+	public boolean decodeSwitch( byte[] value ) throws DecoderException
+	{
+		return decodeInt32BE( value ) != 0;
+	}
+
+	/** The reverse of {@link #encodeHandleList(Object)}: a count, then the handles */
+	public java.util.HashSet<Integer> decodeHandleList( byte[] value ) throws DecoderException
+	{
+		java.util.HashSet<Integer> handles = new java.util.HashSet<>();
+		if( value.length == 0 )
+			return handles;
+
+		if( value.length < 4 )
+			throw new DecoderException( "handle list too short: " + value.length + " bytes" );
+
+		int count = BitHelpers.readIntBE( value, 0 );
+		int size = count == 0 ? 0 : (value.length - 4) / count;
+		if( count < 0 || (count > 0 && (size < 4 || 4 + count*size != value.length)) )
+			throw new DecoderException( "malformed handle list: " + count + " handles in " + value.length + " bytes" );
+
+		for( int i = 0; i < count; i++ )
+		{
+			// whatever its size, a handle ends with the four bytes of its value
+			handles.add( BitHelpers.readIntBE(value,4 + (i+1)*size - 4) );
+		}
+
+		return handles;
+	}
+
+	/** HLAopaqueData is a variable array of bytes: a count, then the bytes */
+	public byte[] decodeOpaqueData( byte[] value ) throws DecoderException
+	{
+		if( value.length >= 4 && BitHelpers.readIntBE(value,0) == value.length - 4 )
+			return java.util.Arrays.copyOfRange( value, 4, value.length );
+		else
+			return value;
+	}
+
+	/**
+	 * The reverse of {@link #encodeTime(Object)} and {@link #encodeTimeInterval(Object)}: the
+	 * eight bytes of a double. As the MIM declares logical times as arrays of bytes, the
+	 * eight bytes are also accepted with a count in front of them.
+	 */
+	public double decodeTime( byte[] value ) throws DecoderException
+	{
+		if( value.length != 8 && value.length != 12 )
+			throw new DecoderException( "expected a time of 8 bytes, got " + value.length );
+
+		return BitHelpers.readDoubleBE( value, value.length-8 );
+	}
+
 	public int decodeInt32BE( byte[] value ) throws DecoderException
 	{
 		HLAinteger32BE int32BE = this.factory.createHLAinteger32BE();
@@ -574,6 +650,11 @@ public class MomEncodingHelpers
 			}
 			else
 			{
+				// some parameters may be left out
+				String optionalName = Mom.getMomParameterName( version, parameterId );
+				if( "HLAtimeStamp".equals(optionalName) || "HLAtag".equals(optionalName) )
+					continue;
+
 				// Expected parameter was not provided
 				throw new MomException( "no value provided for required parameter " + 
 				                        expectedParam.getName() + "[id=" + parameterId + "]",
