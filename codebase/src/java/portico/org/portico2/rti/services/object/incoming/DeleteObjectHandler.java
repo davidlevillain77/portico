@@ -98,6 +98,7 @@ public class DeleteObjectHandler extends RTIMessageHandler
 		
 		// remove the object
 		repository.deleteObject( objectHandle );
+		federation.getOwnershipService().objectRemoved( objectHandle );
 		context.success( objectHandle ); // handle needed for forwarder
 		
 		logMetrics( sourceFederate, instance );

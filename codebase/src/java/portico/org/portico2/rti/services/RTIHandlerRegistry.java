@@ -51,6 +51,7 @@ import org.portico2.rti.services.time.incoming.EnableTimeRegulationHandler;
 import org.portico2.rti.services.time.incoming.FlushQueueRequestHandler;
 import org.portico2.rti.services.time.incoming.ModifyLookaheadHandler;
 import org.portico2.rti.services.time.incoming.NextEventRequestHandler;
+import org.portico2.rti.services.ownership.incoming.OwnershipHandler;
 import org.portico2.rti.services.time.incoming.QueryGaltHandler;
 import org.portico2.rti.services.time.incoming.TimeAdvanceRequestHandler;
 
@@ -134,6 +135,16 @@ public class RTIHandlerRegistry
 		in.register( MessageType.NextEventRequest,       new NextEventRequestHandler() );
 		in.register( MessageType.FlushQueueRequest,      new FlushQueueRequestHandler() );
 		in.register( MessageType.QueryGALT,              new QueryGaltHandler() );
+
+		// Ownership Management
+		OwnershipHandler ownership = new OwnershipHandler();
+		in.register( MessageType.AttributeDivest,        ownership );
+		in.register( MessageType.AttributeAcquire,       ownership );
+		in.register( MessageType.AttributeRelease,       ownership );
+		in.register( MessageType.DivestConfirmation,     ownership );
+		in.register( MessageType.CancelDivest,           ownership );
+		in.register( MessageType.CancelAcquire,          ownership );
+		in.register( MessageType.QueryOwnership,         ownership );
 		in.register( MessageType.ModifyLookahead,        new ModifyLookaheadHandler() );
 		
 		// MOM Interaction Handling and Metric Collection

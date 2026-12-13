@@ -156,6 +156,7 @@ public class TestFederateAmbassador extends NullFederateAmbassador
 	 */
 	protected void reinitialize()
 	{
+		synchronized( ownershipEvents ) { ownershipEvents.clear(); }
 		this.announced = new HashMap<String,byte[]>();
 		this.synched = new HashSet<String>();
 		this.syncSucceeded = "";
@@ -1536,4 +1537,189 @@ public class TestFederateAmbassador extends NullFederateAmbassador
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------
+
+	///////////////////////////////////////////////////////////////////////////////////////
+	///  Ownership Management  ////////////////////////////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////////////////////
+	/** One ownership callback: what it was, the object, the attributes and the tag or owner */
+	public static class OwnershipEvent
+	{
+		public final String type;
+		public final int object;
+		public final java.util.Set<Integer> attributes;
+		public final byte[] tag;
+		public final int owner;
+		OwnershipEvent( String type, ObjectInstanceHandle object, java.util.Set<Integer> attributes, byte[] tag, int owner )
+		{
+			this.type = type;
+			this.object = TypeFactory.getObjectHandle( object );
+			this.attributes = attributes;
+			this.tag = tag;
+			this.owner = owner;
+		}
+		
+		public String toString()
+		{
+			return type+"(object="+object+",attributes="+attributes+")";
+		}
+	}
+
+	public static final String ASSUMPTION  = "requestAttributeOwnershipAssumption";
+	public static final String CONFIRM     = "requestDivestitureConfirmation";
+	public static final String ACQUIRED    = "attributeOwnershipAcquisitionNotification";
+	public static final String UNAVAILABLE = "attributeOwnershipUnavailable";
+	public static final String RELEASE     = "requestAttributeOwnershipRelease";
+	public static final String CANCELLED   = "confirmAttributeOwnershipAcquisitionCancellation";
+	public static final String OWNER       = "informAttributeOwnership";
+	public static final String NOT_OWNED   = "attributeIsNotOwned";
+	public static final String RTI_OWNED   = "attributeIsOwnedByRTI";
+
+	private final java.util.List<OwnershipEvent> ownershipEvents = new java.util.ArrayList<>();
+
+	private void ownership( String type, ObjectInstanceHandle object, hla.rti1516e.AttributeHandleSet set, byte[] tag )
+	{
+		java.util.Set<Integer> attributes = new java.util.TreeSet<>();
+		for( hla.rti1516e.AttributeHandle handle : set )
+			attributes.add( TypeFactory.getAttributeHandle(handle) );
+		synchronized( ownershipEvents )
+		{
+			ownershipEvents.add( new OwnershipEvent(type,object,attributes,tag,-1) );
+		}
+		notifyEventListeners();
+	}
+
+	private void ownership( String type, ObjectInstanceHandle object, hla.rti1516e.AttributeHandle attribute, int owner )
+	{
+		java.util.Set<Integer> attributes = new java.util.TreeSet<>();
+		attributes.add( TypeFactory.getAttributeHandle(attribute) );
+		synchronized( ownershipEvents )
+		{
+			ownershipEvents.add( new OwnershipEvent(type,object,attributes,null,owner) );
+		}
+		notifyEventListeners();
+	}
+
+	private OwnershipEvent takeOwnershipEvent( String type, int object, java.util.Set<Integer> expected )
+	{
+		synchronized( ownershipEvents )
+		{
+			for( OwnershipEvent event : ownershipEvents )
+			{
+				if( event.type.equals(type) && event.object == object &&
+				    (expected == null || event.attributes.equals(expected)) )
+				{
+					ownershipEvents.remove( event );
+					return event;
+				}
+			}
+		}
+		
+		return null;
+	}
+
+	/**
+	 * Wait for an ownership callback of the given type, for the given object and exactly the
+	 * given attributes. The event is consumed. Fails with a timeout if it doesn't turn up.
+	 */
+	public OwnershipEvent waitForOwnership( String type, int object, int... attributes )
+	{
+		java.util.Set<Integer> expected = new java.util.TreeSet<>();
+		for( int attribute : attributes )
+			expected.add( attribute );
+
+		long finishTime = getTimeout();
+		while( true )
+		{
+			OwnershipEvent event = takeOwnershipEvent( type, object, expected );
+			if( event != null )
+				return event;
+			
+			if( finishTime < System.currentTimeMillis() )
+			{
+				throw new TimeoutException( "Timeout waiting for "+type+" (object="+object+
+				                            ", attributes="+expected+"), received: "+ownershipEvents );
+			}
+			
+			waitForEvent();
+		}
+	}
+
+	/** Make sure NO ownership callback of the given type arrives for the object. */
+	public void waitForOwnershipTimeout( String type, int object )
+	{
+		long finishTime = System.currentTimeMillis() + 300;
+		while( finishTime > System.currentTimeMillis() )
+		{
+			OwnershipEvent event = takeOwnershipEvent( type, object, null );
+			if( event != null )
+				org.testng.Assert.fail( "Received "+event+" but was expecting none" );
+			
+			waitForEvent();
+		}
+	}
+
+	@Override
+	public void requestAttributeOwnershipAssumption( ObjectInstanceHandle theObject,
+	                                                 hla.rti1516e.AttributeHandleSet offeredAttributes,
+	                                                 byte[] userSuppliedTag )
+	{
+		ownership( ASSUMPTION, theObject, offeredAttributes, userSuppliedTag );
+	}
+
+	@Override
+	public void requestDivestitureConfirmation( ObjectInstanceHandle theObject,
+	                                            hla.rti1516e.AttributeHandleSet offeredAttributes )
+	{
+		ownership( CONFIRM, theObject, offeredAttributes, null );
+	}
+
+	@Override
+	public void attributeOwnershipAcquisitionNotification( ObjectInstanceHandle theObject,
+	                                                       hla.rti1516e.AttributeHandleSet securedAttributes,
+	                                                       byte[] userSuppliedTag )
+	{
+		ownership( ACQUIRED, theObject, securedAttributes, userSuppliedTag );
+	}
+
+	@Override
+	public void attributeOwnershipUnavailable( ObjectInstanceHandle theObject,
+	                                           hla.rti1516e.AttributeHandleSet theAttributes )
+	{
+		ownership( UNAVAILABLE, theObject, theAttributes, null );
+	}
+
+	@Override
+	public void requestAttributeOwnershipRelease( ObjectInstanceHandle theObject,
+	                                              hla.rti1516e.AttributeHandleSet candidateAttributes,
+	                                              byte[] userSuppliedTag )
+	{
+		ownership( RELEASE, theObject, candidateAttributes, userSuppliedTag );
+	}
+
+	@Override
+	public void confirmAttributeOwnershipAcquisitionCancellation( ObjectInstanceHandle theObject,
+	                                                              hla.rti1516e.AttributeHandleSet theAttributes )
+	{
+		ownership( CANCELLED, theObject, theAttributes, null );
+	}
+
+	@Override
+	public void informAttributeOwnership( ObjectInstanceHandle theObject,
+	                                      hla.rti1516e.AttributeHandle theAttribute,
+	                                      hla.rti1516e.FederateHandle theOwner )
+	{
+		ownership( OWNER, theObject, theAttribute, TypeFactory.getFederateHandle(theOwner) );
+	}
+
+	@Override
+	public void attributeIsNotOwned( ObjectInstanceHandle theObject, hla.rti1516e.AttributeHandle theAttribute )
+	{
+		ownership( NOT_OWNED, theObject, theAttribute, -1 );
+	}
+
+	@Override
+	public void attributeIsOwnedByRTI( ObjectInstanceHandle theObject, hla.rti1516e.AttributeHandle theAttribute )
+	{
+		ownership( RTI_OWNED, theObject, theAttribute, 0 );
+	}
 }

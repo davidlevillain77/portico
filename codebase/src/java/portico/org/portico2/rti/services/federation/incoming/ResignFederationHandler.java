@@ -149,7 +149,7 @@ public class ResignFederationHandler extends RTIMessageHandler
 			if( delete && instance.isOwner(federateHandle) )
 			{
 				repository.deleteObject( instance.getHandle() );
-				ownership.cancelAcquisition( instance.getHandle(), attributeHandles(instance) );
+				federation.getOwnershipService().objectRemoved( instance.getHandle() );
 				momManager.objectRemoved( federateHandle, instance );
 
 				Set<Integer> targets = new HashSet<>( instance.getDiscoverers() );
@@ -166,12 +166,12 @@ public class ResignFederationHandler extends RTIMessageHandler
 				continue;
 			}
 			
-			// the object survives; the federate can't own any part of it any longer
-			for( RACInstance attribute : instance.getAllAttributesOwnedBy(federateHandle) )
-				attribute.unown();
-
 			instance.undiscover( federateHandle );
 		}
+
+		// The objects that survive: the federate can't own any part of them any longer.
+		// What it owned goes to those waiting for it, or is offered around.
+		federation.getOwnershipService().federateResigned( federateHandle );
 	}
 
 	private Set<Integer> attributeHandles( ROCInstance instance )

@@ -501,6 +501,24 @@ public class TestFederate
 		}
 	}
 
+	/**
+	 * Same as {@link #quickResignTolerant()}, with the given action: resigning with no action
+	 * is refused to a federate that still owns attributes.
+	 */
+	public void quickResignTolerant( ResignAction action )
+	{
+		try
+		{
+			this.rtiamb.resignFederationExecution( action );
+		}
+		catch( Exception e )
+		{
+			// gulp.
+		}
+
+		this.fedamb.reinitialize();
+	}
+
 	//////////////////////////////////////////////////////////////
 	/////////////// Synchronization Helper Methods ///////////////
 	//////////////////////////////////////////////////////////////

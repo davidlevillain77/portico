@@ -59,6 +59,9 @@ import org.portico.lrc.compat.JAttributeAlreadyOwned;
 import org.portico.lrc.compat.JAttributeDivestitureWasNotRequested;
 import org.portico.lrc.compat.JAttributeNotDefined;
 import org.portico.lrc.compat.JAttributeNotOwned;
+import org.portico2.lrc.services.object.data.LACInstance;
+import org.portico.lrc.services.ownership.msg.DivestConfirmation;
+import org.portico.lrc.compat.JNoAcquisitionPending;
 import org.portico.lrc.compat.JAttributeNotPublished;
 import org.portico.lrc.compat.JConcurrentAccessAttempted;
 import org.portico.lrc.compat.JCouldNotOpenFED;
@@ -2922,7 +2925,7 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 			}
 			else if( theException instanceof JAttributeNotOwned )
 			{
-				throw new AttributeNotDefined( theException );
+				throw new AttributeNotOwned( theException );
 			}
 			else if( theException instanceof JFederateNotExecutionMember )
 			{
@@ -3004,7 +3007,7 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 			}
 			else if( theException instanceof JAttributeNotOwned )
 			{
-				throw new AttributeNotDefined( theException );
+				throw new AttributeNotOwned( theException );
 			}
 			else if( theException instanceof JAttributeAlreadyBeingDivested )
 			{
@@ -3048,7 +3051,36 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "confirmDivestiture()" );
+		int oHandle = HLA1516eHandle.fromHandle( theObject );
+		HashSet<Integer> set = HLA1516eAttributeHandleSet.toJavaSet( theAttributes );
+		DivestConfirmation request = new DivestConfirmation( oHandle, set );
+		request.setTag( userSuppliedTag );
+		ResponseMessage response = processMessage( request );
+		helper.reportServiceInvocation( "confirmDivestiture", response, theObject, theAttributes );
+		if( response.isError() == false )
+			return;
+
+		Throwable theException = ((ErrorResponse)response).getCause();
+		if( theException instanceof JObjectNotKnown )
+			throw new ObjectInstanceNotKnown( theException );
+		else if( theException instanceof JAttributeNotDefined )
+			throw new AttributeNotDefined( theException );
+		else if( theException instanceof JAttributeNotOwned )
+			throw new AttributeNotOwned( theException );
+		else if( theException instanceof JNoAcquisitionPending )
+			throw new NoAcquisitionPending( theException );
+		else if( theException instanceof JAttributeDivestitureWasNotRequested )
+			throw new AttributeDivestitureWasNotRequested( theException );
+		else if( theException instanceof JFederateNotExecutionMember )
+			throw new FederateNotExecutionMember( theException );
+		else if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else if( theException instanceof JRTIinternalError || theException instanceof JConcurrentAccessAttempted )
+			throw new RTIinternalError( theException );
+		else
+			logException( "confirmDivestiture", theException );
 	}
 
 	// 7.8
@@ -3248,7 +3280,32 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           NotConnected,
 	           RTIinternalError
 	{
-		featureNotSupported( "attributeOwnershipReleaseDenied()" );
+		int oHandle = HLA1516eHandle.fromHandle( theObject );
+		HashSet<Integer> set = HLA1516eAttributeHandleSet.toJavaSet( theAttributes );
+		AttributeRelease request = new AttributeRelease( oHandle, set );
+		request.setDenied( true );
+		ResponseMessage response = processMessage( request );
+		helper.reportServiceInvocation( "attributeOwnershipReleaseDenied", response, theObject, theAttributes );
+		if( response.isError() == false )
+			return;
+
+		Throwable theException = ((ErrorResponse)response).getCause();
+		if( theException instanceof JObjectNotKnown )
+			throw new ObjectInstanceNotKnown( theException );
+		else if( theException instanceof JAttributeNotDefined )
+			throw new AttributeNotDefined( theException );
+		else if( theException instanceof JAttributeNotOwned )
+			throw new AttributeNotOwned( theException );
+		else if( theException instanceof JFederateNotExecutionMember )
+			throw new FederateNotExecutionMember( theException );
+		else if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else if( theException instanceof JRTIinternalError || theException instanceof JConcurrentAccessAttempted )
+			throw new RTIinternalError( theException );
+		else
+			logException( "attributeOwnershipReleaseDenied", theException );
 	}
 
 	// 7.13
@@ -3333,7 +3390,6 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 			}
 		}
 		
-		featureNotSupported( "attributeOwnershipDivestitureIfWanted()" );
 		return null; // keep the compiler happy
 	}
 
@@ -3591,25 +3647,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 	           RTIinternalError
 	{
 		helper.checkJoined();
-		return true;
 		
-//		int oHandle = HLA1516eHandle.fromHandle( theObject );		
-//		OCInstance instance = helper.getState().getRepository().getInstance( oHandle );
-//		if( instance == null )
-//		{
-//			throw new ObjectInstanceNotKnown( "handle: " + oHandle );
-//		}
-//		else
-//		{
-//			// convert the handle into an ACInstance
-//			int aHandle = HLA1516eHandle.fromHandle( theAttribute );
-//			ACInstance attribute = instance.getAttribute( aHandle );
-//			if( attribute == null )
-//				throw new AttributeNotDefined( "handle: " + aHandle );
-//
-//			// check to see if we are the owner
-//			return attribute.getOwner() == helper.getState().getFederateHandle();
-//		}
+		int oHandle = HLA1516eHandle.fromHandle( theObject );
+		LOCInstance instance = helper.getState().getRepository().getObject( oHandle );
+		if( instance == null )
+			throw new ObjectInstanceNotKnown( "handle: " + oHandle );
+
+		int aHandle = HLA1516eHandle.fromHandle( theAttribute );
+		LACInstance attribute = instance.getAttribute( aHandle );
+		if( attribute == null )
+			throw new AttributeNotDefined( "handle: " + aHandle );
+
+		return attribute.getOwner() == helper.getState().getFederateHandle();
 	}
 
 	///////////////////////////////////////////////////////////////////////////////////////////

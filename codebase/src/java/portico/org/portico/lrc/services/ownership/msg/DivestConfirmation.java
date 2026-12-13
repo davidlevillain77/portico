@@ -34,6 +34,7 @@ public class DivestConfirmation extends PorticoMessage
 	//----------------------------------------------------------
 	private int objectHandle;
 	private Set<Integer> attributes;
+	private byte[] tag = new byte[0];
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -52,6 +53,16 @@ public class DivestConfirmation extends PorticoMessage
 	public MessageType getType()
 	{
 		return MessageType.DivestConfirmation;
+	}
+
+	public byte[] getTag()
+	{
+		return this.tag;
+	}
+
+	public void setTag( byte[] tag )
+	{
+		this.tag = tag == null ? new byte[0] : tag;
 	}
 
 	public int getObjectHandle()

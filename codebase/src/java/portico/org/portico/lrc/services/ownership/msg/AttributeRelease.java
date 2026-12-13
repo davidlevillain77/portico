@@ -37,6 +37,7 @@ public class AttributeRelease extends PorticoMessage
 	//----------------------------------------------------------
 	private int objectHandle;
 	private Set<Integer> attributes;
+	private boolean denied = false;
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -63,6 +64,17 @@ public class AttributeRelease extends PorticoMessage
 		return true;
 	}
 	
+	/** True when the owner refuses to release the attributes rather than releasing them */
+	public boolean isDenied()
+	{
+		return this.denied;
+	}
+
+	public void setDenied( boolean denied )
+	{
+		this.denied = denied;
+	}
+
 	public int getObjectHandle()
 	{
 		return objectHandle;

@@ -54,7 +54,6 @@ public class AttributesUnavailableCallbackHandler extends LRC1516eCallbackHandle
 	public void callback( MessageContext context ) throws FederateInternalError
 	{
 		AttributesUnavailable unavailable = context.getRequest( AttributesUnavailable.class, this );
-		vetoUnlessFromUs( unavailable );
 		ObjectInstanceHandle objectHandle = new HLA1516eHandle( unavailable.getObjectHandle() );
 		Set<Integer> attributes = unavailable.getAttributeHandles();
 		AttributeHandleSet handleSet = new HLA1516eAttributeHandleSet( attributes );

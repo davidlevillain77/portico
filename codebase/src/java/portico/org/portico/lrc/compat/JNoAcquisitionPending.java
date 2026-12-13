@@ -1,5 +1,5 @@
 /*
- *   Copyright 2018 The Portico Project
+ *   Copyright 2006 The Portico Project
  *
  *   This file is part of portico.
  *
@@ -12,23 +12,15 @@
  *   (that goes for your lawyer as well)
  *
  */
-package org.portico2.lrc.services.ownership.incoming;
+package org.portico.lrc.compat;
 
-import java.util.Map;
-import java.util.Set;
-
-import org.portico.lrc.compat.JConfigurationException;
-import org.portico.lrc.compat.JException;
-import org.portico.lrc.services.ownership.msg.AttributesUnavailable;
-import org.portico2.common.messaging.MessageContext;
-import org.portico2.lrc.LRCMessageHandler;
-
-public class AttributesUnavailableIncomingHandler extends LRCMessageHandler
+public class JNoAcquisitionPending extends JException
 {
 	//----------------------------------------------------------
 	//                    STATIC VARIABLES
 	//----------------------------------------------------------
-
+	private static final long serialVersionUID = 98121116105109L;
+	
 	//----------------------------------------------------------
 	//                   INSTANCE VARIABLES
 	//----------------------------------------------------------
@@ -36,31 +28,42 @@ public class AttributesUnavailableIncomingHandler extends LRCMessageHandler
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
 	//----------------------------------------------------------
+	/**
+     * Just create an empty exception
+     */
+    public JNoAcquisitionPending()
+    {
+	    super();
+    }
 
+    /**
+     * @param message The message to create the exception with
+     */
+    public JNoAcquisitionPending( String message )
+    {
+	    super( message );
+    }
+
+    /**
+     * @param cause The cause of the exception
+     */
+    public JNoAcquisitionPending( Throwable cause )
+    {
+	    super( cause );
+    }
+
+    /**
+     * @param message The message to create the exception with
+     * @param cause The cause of the exception
+     */
+    public JNoAcquisitionPending( String message, Throwable cause )
+    {
+	    super( message, cause );
+    }
+    
 	//----------------------------------------------------------
 	//                    INSTANCE METHODS
 	//----------------------------------------------------------
-	@Override
-	public void configure( Map<String,Object> properties ) throws JConfigurationException
-	{
-		super.configure( properties );
-	}
-
-	@Override
-	public void process( MessageContext context ) throws JException
-	{
-		AttributesUnavailable notice = context.getRequest( AttributesUnavailable.class, this );
-		int object = notice.getObjectHandle();
-		Set<Integer> attributes = notice.getAttributeHandles();
-		
-		if( logger.isDebugEnabled() )
-		{
-			logger.debug( "ACQUIRE FAILURE for object [%s] with attributes %s",
-			              objectMoniker(object), acMoniker(attributes) );
-		}
-		
-		// let this pass through to a callback handler
-	}
 
 	//----------------------------------------------------------
 	//                     STATIC METHODS

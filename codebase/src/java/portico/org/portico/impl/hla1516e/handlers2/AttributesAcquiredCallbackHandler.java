@@ -54,7 +54,6 @@ public class AttributesAcquiredCallbackHandler extends LRC1516eCallbackHandler
 	public void callback( MessageContext context ) throws FederateInternalError
 	{
 		OwnershipAcquired acquired = context.getRequest( OwnershipAcquired.class, this );
-		vetoUnlessFromUs( acquired );
 		ObjectInstanceHandle objectHandle = new HLA1516eHandle( acquired.getObjectHandle() );
 		Set<Integer> attributes = acquired.getAttributeHandles();
 		AttributeHandleSet handleSet = new HLA1516eAttributeHandleSet( attributes );
@@ -68,7 +67,7 @@ public class AttributesAcquiredCallbackHandler extends LRC1516eCallbackHandler
 		
 		fedamb().attributeOwnershipAcquisitionNotification( objectHandle,
 		                                                    handleSet,
-		                                                    null );
+		                                                    acquired.getTag() );
 		helper.reportServiceInvocation( "attributeOwnershipAcquisitionNotification", 
 		                                true, 
 		                                null, 

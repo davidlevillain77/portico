@@ -18,7 +18,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.portico.impl.hla1516e.handlers2.AttributeReleaseRequestCallbackHandler;
+import org.portico.impl.hla1516e.handlers2.AcquisitionCancelledCallbackHandler;
+import org.portico.impl.hla1516e.handlers2.AssumptionRequestCallbackHandler;
 import org.portico.impl.hla1516e.handlers2.AttributesAcquiredCallbackHandler;
+import org.portico.impl.hla1516e.handlers2.DivestConfirmationRequestCallbackHandler;
+import org.portico.impl.hla1516e.handlers2.OwnershipQueryCallbackHandler;
 import org.portico.impl.hla1516e.handlers2.AttributesUnavailableCallbackHandler;
 import org.portico.impl.hla1516e.handlers2.DiscoverObjectCallbackHandler;
 import org.portico.impl.hla1516e.handlers2.FederationSynchronizedCallbackHandler;
@@ -58,10 +62,9 @@ import org.portico2.lrc.services.object.outgoing.RequestObjectUpdateHandler;
 import org.portico2.lrc.services.object.outgoing.ReserveObjectNameHandler;
 import org.portico2.lrc.services.object.outgoing.SendInteractionHandler;
 import org.portico2.lrc.services.object.outgoing.UpdateAttributesHandler;
-import org.portico2.lrc.services.ownership.incoming.AttributesUnavailableIncomingHandler;
-import org.portico2.lrc.services.ownership.incoming.AttributeReleaseRequestIncomingHandler;
-import org.portico2.lrc.services.ownership.incoming.AttributesAcquiredIncomingHandler;
+import org.portico2.lrc.services.ownership.incoming.OwnershipNoticeHandler;
 import org.portico2.lrc.services.ownership.outgoing.AcquireOwnershipHandler;
+import org.portico2.lrc.services.ownership.outgoing.OwnershipRequestHandler;
 import org.portico2.lrc.services.pubsub.outgoing.PublishInteractionClassHandler;
 import org.portico2.lrc.services.pubsub.outgoing.PublishObjectClassHandler;
 import org.portico2.lrc.services.pubsub.outgoing.SubscribeInteractionClassHandler;
@@ -175,6 +178,13 @@ public class LRCHandlerRegistry
 		
 		// Ownership Management
 		out.register( MessageType.AttributeAcquire,       new AcquireOwnershipHandler() );
+		OwnershipRequestHandler ownershipRequest = new OwnershipRequestHandler();
+		out.register( MessageType.AttributeDivest,        ownershipRequest );
+		out.register( MessageType.AttributeRelease,       ownershipRequest );
+		out.register( MessageType.DivestConfirmation,     ownershipRequest );
+		out.register( MessageType.CancelDivest,           ownershipRequest );
+		out.register( MessageType.CancelAcquire,          ownershipRequest );
+		out.register( MessageType.QueryOwnership,         ownershipRequest );
 		
 		// Configure all the registered handlers
 		out.configure( settings );
@@ -216,14 +226,20 @@ public class LRCHandlerRegistry
 		in.register( MessageType.TimeAdvanceGrant,        new TimeAdvanceGrantCallbackHandler() );
 
 		// Ownership Management
-		in.register( MessageType.AttributeAcquire,        new AttributeReleaseRequestIncomingHandler() );
+		in.register( MessageType.AttributeAcquire,        new OwnershipNoticeHandler() );
 		in.register( MessageType.AttributeAcquire,        new AttributeReleaseRequestCallbackHandler() );
-		
-		in.register( MessageType.AttributesUnavailable,   new AttributesUnavailableIncomingHandler() );
+		in.register( MessageType.AttributesUnavailable,   new OwnershipNoticeHandler() );
 		in.register( MessageType.AttributesUnavailable,   new AttributesUnavailableCallbackHandler() );
-
-		in.register( MessageType.OwnershipAcquired,       new AttributesAcquiredIncomingHandler() );
+		in.register( MessageType.OwnershipAcquired,       new OwnershipNoticeHandler() );
 		in.register( MessageType.OwnershipAcquired,       new AttributesAcquiredCallbackHandler() );
+		in.register( MessageType.AttributeDivest,         new OwnershipNoticeHandler() );
+		in.register( MessageType.AttributeDivest,         new AssumptionRequestCallbackHandler() );
+		in.register( MessageType.DivestConfirmation,      new OwnershipNoticeHandler() );
+		in.register( MessageType.DivestConfirmation,      new DivestConfirmationRequestCallbackHandler() );
+		in.register( MessageType.CancelConfirmation,      new OwnershipNoticeHandler() );
+		in.register( MessageType.CancelConfirmation,      new AcquisitionCancelledCallbackHandler() );
+		in.register( MessageType.QueryOwnershipResponse,  new OwnershipNoticeHandler() );
+		in.register( MessageType.QueryOwnershipResponse,  new OwnershipQueryCallbackHandler() );
 		
 		// MOM
 		in.register( MessageType.SetServiceReporting,     new SetServiceReportingHandler() );

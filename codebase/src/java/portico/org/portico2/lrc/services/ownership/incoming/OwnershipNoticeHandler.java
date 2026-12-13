@@ -1,6 +1,4 @@
 /*
- *   Copyright 2018 The Portico Project
- *
  *   This file is part of portico.
  *
  *   portico is free software; you can redistribute it and/or modify
@@ -15,15 +13,22 @@
 package org.portico2.lrc.services.ownership.incoming;
 
 import java.util.Map;
-import java.util.Set;
 
 import org.portico.lrc.compat.JConfigurationException;
 import org.portico.lrc.compat.JException;
+import org.portico.lrc.services.ownership.msg.OwnershipAcquired;
 import org.portico2.common.messaging.MessageContext;
-import org.portico2.common.services.ownership.msg.AttributeAcquire;
+import org.portico.utils.messaging.PorticoMessage;
 import org.portico2.lrc.LRCMessageHandler;
+import org.portico2.lrc.services.object.data.LACInstance;
+import org.portico2.lrc.services.object.data.LOCInstance;
 
-public class AttributeReleaseRequestIncomingHandler extends LRCMessageHandler
+/**
+ * Receives the ownership notifications the RTI sends. They are always addressed to one
+ * federate, so anything meant for another one stops here. When the notification says the
+ * federate now owns attributes, that is recorded before the callback is delivered.
+ */
+public class OwnershipNoticeHandler extends LRCMessageHandler
 {
 	//----------------------------------------------------------
 	//                    STATIC VARIABLES
@@ -49,17 +54,26 @@ public class AttributeReleaseRequestIncomingHandler extends LRCMessageHandler
 	@Override
 	public void process( MessageContext context ) throws JException
 	{
-		AttributeAcquire request = context.getRequest( AttributeAcquire.class, this );
-		int object = request.getObjectHandle();
-		Set<Integer> attributes = request.getAttributes();
-		
+		PorticoMessage notice = context.getRequest();
+		vetoUnlessForUs( notice );
+
 		if( logger.isDebugEnabled() )
+			logger.debug( "OWNERSHIP notice [%s]", notice.getType() );
+
+		if( notice instanceof OwnershipAcquired )
 		{
-			logger.debug( "ACQUISITION REQUEST for object [%s] with attributes %s",
-			              objectMoniker(object), acMoniker(attributes) );
+			OwnershipAcquired acquired = (OwnershipAcquired)notice;
+			LOCInstance instance = repository.getObject( acquired.getObjectHandle() );
+			if( instance == null )
+				veto( "Ownership of an object that isn't known here" );
+
+			for( int attribute : acquired.getAttributeHandles() )
+			{
+				LACInstance attributeInstance = instance.getAttribute( attribute );
+				if( attributeInstance != null )
+					attributeInstance.setOwner( federateHandle() );
+			}
 		}
-		
-		// let this pass through to a callback handler
 	}
 
 	//----------------------------------------------------------

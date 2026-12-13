@@ -36,6 +36,7 @@ public class OwnershipAcquired extends PorticoMessage
 	private int objectHandle;
 	private Set<Integer> attributeHandles;
 	private boolean ifAvailable;
+	private byte[] tag = new byte[0];
 
 	//----------------------------------------------------------
 	//                      CONSTRUCTORS
@@ -55,6 +56,16 @@ public class OwnershipAcquired extends PorticoMessage
 	public MessageType getType()
 	{
 		return MessageType.OwnershipAcquired;
+	}
+
+	public byte[] getTag()
+	{
+		return this.tag;
+	}
+
+	public void setTag( byte[] tag )
+	{
+		this.tag = tag == null ? new byte[0] : tag;
 	}
 
 	public int getObjectHandle()

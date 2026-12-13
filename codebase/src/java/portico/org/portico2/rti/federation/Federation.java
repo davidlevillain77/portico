@@ -40,6 +40,7 @@ import org.portico2.common.messaging.MessageContext;
 import org.portico2.common.messaging.MessageSink;
 import org.portico2.common.services.ddm.data.RegionStore;
 import org.portico2.common.services.ownership.data.OwnershipManager;
+import org.portico2.rti.services.ownership.data.OwnershipService;
 import org.portico2.common.services.pubsub.data.InterestManager;
 import org.portico2.rti.RTI;
 import org.portico2.rti.RtiConnection;
@@ -104,6 +105,7 @@ public class Federation
 	
 	// Ownership settings //
 	private OwnershipManager ownershipManager;
+	private OwnershipService ownershipService;
 	
 	// MOM settings
 	private MomManager momManager;
@@ -179,6 +181,7 @@ public class Federation
 		
 		// Ownership settings //
 		this.ownershipManager = new OwnershipManager();
+		this.ownershipService = new OwnershipService( this );
 		
 		// MOM settings //
 		this.momManager = new MomManager( this );
@@ -234,6 +237,11 @@ public class Federation
 		return this.timeManager;
 	}
 	
+	public OwnershipService getOwnershipService()
+	{
+		return this.ownershipService;
+	}
+
 	public OwnershipManager getOwnershipManager()
 	{
 		return this.ownershipManager;
