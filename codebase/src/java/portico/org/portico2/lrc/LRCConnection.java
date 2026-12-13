@@ -28,6 +28,7 @@ import org.portico2.common.network.IApplicationReceiver;
 import org.portico2.common.network.Connection.Host;
 import org.portico2.common.network.Connection.Status;
 import org.portico2.common.network.configuration.ConnectionConfiguration;
+import org.portico2.common.services.federation.msg.ExtendFom;
 
 public class LRCConnection implements IApplicationReceiver
 {
@@ -112,6 +113,15 @@ public class LRCConnection implements IApplicationReceiver
 		if( request.isFromRti() == false )
 			return;
 
+		// FOM extensions don't wait for the federate to process callbacks: they are handed to
+		// the state, which merges them the next time the object model is used
+		if( request instanceof ExtendFom )
+		{
+			lrc.getState().queueFomExtension( ((ExtendFom)request).getModules() );
+			context.success();
+			return;
+		}
+
 		// Dump the request into the queue and send back a generic success response
 		lrc.getState().getQueue().offer( request );
 		context.success();
@@ -127,6 +137,15 @@ public class LRCConnection implements IApplicationReceiver
 	@Override
 	public void receiveNotification( PorticoMessage incoming ) throws JException
 	{
+		// FOM extensions don't wait for the federate to process callbacks: they are handed to
+		// the state, which merges them the next time the object model is used
+		if( incoming instanceof ExtendFom )
+		{
+			if( incoming.isFromRti() )
+				lrc.getState().queueFomExtension( ((ExtendFom)incoming).getModules() );
+			return;
+		}
+
 		// Drop this into the LRC message queue for processing
 		lrc.getState().getQueue().offer( incoming );
 	}

@@ -159,15 +159,9 @@ public class LocalDeleteTest extends Abstract1516eTest
 	@Test
 	public void testLocalDeleteWithRediscoveryAtSameType()
 	{
-		// try the local delete //
-		try
-		{
-			defaultFederate.rtiamb.localDeleteObjectInstance( getObjectHandle(oHandle) );
-		}
-		catch( Exception e )
-		{
-			Assert.fail( "Unexpected exception while attempting a local delete", e );
-		}
+		// try the local delete (this also forgets the earlier discovery in the test
+		// ambassador, so that the wait below really waits for the rediscovery)
+		defaultFederate.quickLocalDelete( oHandle );
 		
 		// no need to wait for the delete, there isn't one for local deletes
 		// wait for the object to be rediscovered (should be at the same type)
@@ -192,15 +186,9 @@ public class LocalDeleteTest extends Abstract1516eTest
 		// subscribe to the more specific type
 		defaultFederate.quickSubscribe( "ObjectRoot.A.B", "aa", "ab", "ba", "bb" );
 		
-		// try the local delete //
-		try
-		{
-			defaultFederate.rtiamb.localDeleteObjectInstance( getObjectHandle(oHandle) );
-		}
-		catch( Exception e )
-		{
-			Assert.fail( "Unexpected exception while attempting a local delete", e );
-		}
+		// try the local delete (this also forgets the earlier discovery in the test
+		// ambassador, so that the wait below really waits for the rediscovery)
+		defaultFederate.quickLocalDelete( oHandle );
 		
 		// no need to wait for the delete, there isn't one for local deletes
 		// wait for the object to be rediscovered (should be at the more specific type)

@@ -17,6 +17,7 @@ package hlaunit.ieee1516e.federation;
 import java.net.URL;
 
 import hla.rti1516e.exceptions.FederateAlreadyExecutionMember;
+import hla.rti1516e.exceptions.FederateNameAlreadyInUse;
 import hla.rti1516e.exceptions.FederationExecutionDoesNotExist;
 import hla.rti1516e.exceptions.RTIinternalError;
 import hlaunit.ieee1516e.common.Abstract1516eTest;
@@ -141,7 +142,7 @@ public class JoinFederationTest extends Abstract1516eTest
 			                                              defaultFederate.simpleName );
 			Assert.fail( "No exception while joining federation where name is taken" );
 		}
-		catch( FederateAlreadyExecutionMember aem )
+		catch( FederateNameAlreadyInUse niu )
 		{
 			// SUCCESS
 		}

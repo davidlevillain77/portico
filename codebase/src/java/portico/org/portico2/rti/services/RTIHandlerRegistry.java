@@ -28,6 +28,7 @@ import org.portico2.rti.services.federation.incoming.ResignFederationHandler;
 import org.portico2.rti.services.mom.incoming.MomSendInteractionHandler;
 import org.portico2.rti.services.mom.incoming.MomUpdateAttributesHandler;
 import org.portico2.rti.services.object.incoming.DeleteObjectHandler;
+import org.portico2.rti.services.object.incoming.LocalDeleteObjectHandler;
 import org.portico2.rti.services.object.incoming.RegisterObjectHandler;
 import org.portico2.rti.services.object.incoming.RequestClassUpdateHandler;
 import org.portico2.rti.services.object.incoming.RequestObjectUpdateHandler;
@@ -121,6 +122,7 @@ public class RTIHandlerRegistry
 		// Object Management
 		in.register( MessageType.RegisterObject,         new RegisterObjectHandler() );
 		in.register( MessageType.DeleteObject,           new DeleteObjectHandler() );
+		in.register( MessageType.LocalDeleteObject,      new LocalDeleteObjectHandler() );
 		in.register( MessageType.RequestObjectUpdate,    new RequestObjectUpdateHandler() );
 		in.register( MessageType.RequestClassUpdate,     new RequestClassUpdateHandler() );
 		in.register( MessageType.ReserveObjectName,      new ReserveObjectNameHandler() );

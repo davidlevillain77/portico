@@ -1219,8 +1219,8 @@ public class Mom
 				
 				if( nextContext == null )
 				{
-					// Next part in the chain wasn't found, so break from the loop, returning null
-					break;
+					// Next part in the chain wasn't found: there is no such node
+					return null;
 				}
 				else
 				{

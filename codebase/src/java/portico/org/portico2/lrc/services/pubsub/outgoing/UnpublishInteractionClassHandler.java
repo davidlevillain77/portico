@@ -18,6 +18,7 @@ import java.util.Map;
 
 import org.portico.lrc.compat.JConfigurationException;
 import org.portico.lrc.compat.JException;
+import org.portico.lrc.compat.JInteractionClassNotDefined;
 import org.portico2.common.messaging.MessageContext;
 import org.portico2.common.services.pubsub.msg.UnpublishInteractionClass;
 import org.portico2.lrc.LRCMessageHandler;
@@ -56,6 +57,10 @@ public class UnpublishInteractionClassHandler extends LRCMessageHandler
 		UnpublishInteractionClass request = context.getRequest( UnpublishInteractionClass.class, this );
 		int classHandle = request.getClassHandle();
 		int federateHandle = request.getSourceFederate();
+
+		// make sure the class exists
+		if( lrcState.getFOM().getInteractionClass(classHandle) == null )
+			throw new JInteractionClassNotDefined( "Interaction class not defined: handle=" + classHandle );
 
 		if( logger.isDebugEnabled() )
 		{

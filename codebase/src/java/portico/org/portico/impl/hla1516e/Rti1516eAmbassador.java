@@ -61,6 +61,7 @@ import org.portico.lrc.compat.JAttributeAlreadyOwned;
 import org.portico.lrc.compat.JAttributeDivestitureWasNotRequested;
 import org.portico.lrc.compat.JAttributeNotDefined;
 import org.portico.lrc.compat.JAttributeNotOwned;
+import org.portico.lrc.compat.JFederateNameAlreadyInUse;
 import org.portico2.lrc.services.object.data.LACInstance;
 import org.portico.lrc.services.ownership.msg.DivestConfirmation;
 import org.portico.lrc.compat.JNoAcquisitionPending;
@@ -664,6 +665,10 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 			else if( theException instanceof JFederateAlreadyExecutionMember )
 			{
 				throw new FederateAlreadyExecutionMember( theException );
+			}
+			else if( theException instanceof JFederateNameAlreadyInUse )
+			{
+				throw new FederateNameAlreadyInUse( theException.getMessage() );
 			}
 			else if( theException instanceof JFederationExecutionDoesNotExist )
 			{

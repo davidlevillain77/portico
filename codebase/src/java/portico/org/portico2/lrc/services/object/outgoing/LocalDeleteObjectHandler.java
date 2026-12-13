@@ -74,8 +74,13 @@ public class LocalDeleteObjectHandler extends LRCMessageHandler
 			                                   "], attributes owned" );
 		}
 
-		// tell the repository that we no longer know about this object
-		repository.undiscoverInstance( instance );
+		// tell the RTI: it decides whether our subscriptions call for a rediscovery
+		connection.sendControlRequest( context );
+		if( context.isErrorResponse() )
+			throw context.getErrorResponseException();
+
+		// forget the object; a rediscovery will bring it back as a new instance
+		repository.deleteObject( objectHandle );
 		
 		context.success();
 		if( logger.isInfoEnabled() )

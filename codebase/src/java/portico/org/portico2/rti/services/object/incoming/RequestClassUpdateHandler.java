@@ -79,22 +79,25 @@ public class RequestClassUpdateHandler extends RTIMessageHandler
 		// get the OCMetadata instance representing the class and start to process
 		// the request, recursing up the inheritance hierarchy
 		OCMetadata clazz = fom().getObjectClass( classHandle );
-		check( clazz, requested, region );
+		check( clazz, requested, region, notice.getSourceFederate() );
 		context.success();
 	}
 
 	// need this in a separate method so we can call it recursively
-	private void check( OCMetadata type, Set<Integer> requested, RegionInstance region )
+	private void check( OCMetadata type, Set<Integer> requested, RegionInstance region, int requester )
 	{
 		// For the class (and each of its children) we have to
 		//   - Locate all instances of the type
 		//   - Issue an update request for the object with each of the handles that we own
-		processClass( type.getHandle(), requested, region );
+		processClass( type.getHandle(), requested, region, requester );
 		for( OCMetadata child : type.getChildTypes() )
-			check( child, requested, region );
+			check( child, requested, region, requester );
 	}
 
-	private void processClass( int classHandle, Set<Integer> requested, RegionInstance region )
+	private void processClass( int classHandle,
+	                           Set<Integer> requested,
+	                           RegionInstance region,
+	                           int requester )
 	{
 		// Find all the objects of this class
 		Set<ROCInstance> objects = repository.getAllInstances( classHandle );
@@ -123,6 +126,10 @@ public class RequestClassUpdateHandler extends RTIMessageHandler
 				}
 				
 				int federateHandle = attribute.getOwner();
+				// the requester already knows the values of the attributes it owns
+				if( federateHandle == requester )
+					continue;
+
 				if( ownermap.containsKey(federateHandle) == false )
 					ownermap.put( federateHandle, new HashSet<>() );
 				

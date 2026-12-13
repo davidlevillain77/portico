@@ -53,6 +53,9 @@ public class LRCState
 
 	// Object Model //
 	private ObjectModel fom;
+	// modules brought by federates that joined after us, waiting to be merged into our FOM
+	private final java.util.Queue<java.util.List<ObjectModel>> fomExtensions =
+		new java.util.concurrent.ConcurrentLinkedQueue<>();
 //	private MomManager momManager;
 	
 	// Time related settings //
@@ -194,6 +197,7 @@ public class LRCState
 		this.federateName = federateName;
 		this.federateType = federateType;
 		this.federationName = federationName;
+		this.fomExtensions.clear();
 		this.fom = fom;
 		this.interestManager.setFOM( fom );
 		this.joined = true;
@@ -566,8 +570,48 @@ public class LRCState
 		return this.joined;
 	}
 	
+	/**
+	 * Record modules that a joining federate added to the federation's object model. They are
+	 * merged into our copy the next time the model is asked for, so that the federate sees
+	 * them without having to process callbacks first, and always from one of its own threads.
+	 */
+	public void queueFomExtension( java.util.List<ObjectModel> modules )
+	{
+		this.fomExtensions.add( modules );
+	}
+
+	private void applyFomExtensions()
+	{
+		if( this.fomExtensions.isEmpty() )
+			return;
+
+		synchronized( this.fomExtensions )
+		{
+			java.util.List<ObjectModel> modules;
+			while( (modules = this.fomExtensions.poll()) != null )
+			{
+				if( this.fom == null )
+					continue; // not joined (any more), nothing to extend
+
+				try
+				{
+					// The RTI has already accepted these modules against the same model, so
+					// the dry run only guards against leaving our copy half merged
+					org.portico.lrc.model.ModelMerger.mergeDryRun( this.fom, modules );
+					org.portico.lrc.model.ModelMerger.merge( this.fom, modules );
+				}
+				catch( Exception e )
+				{
+					org.apache.logging.log4j.LogManager.getLogger( "portico.lrc" )
+						.error( "Could not extend the FOM with modules of a joining federate", e );
+				}
+			}
+		}
+	}
+
 	public ObjectModel getFOM()
 	{
+		applyFomExtensions();
 		return this.fom;
 	}
 	

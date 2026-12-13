@@ -93,7 +93,9 @@ public class SyncPointManager implements SaveRestoreTarget
 	                                                 int registrant )
 		throws JRTIinternalError
 	{
-		if( syncPoints.containsKey(label) )
+		// a label is in use until the federation has synchronized on it
+		SyncPoint existing = syncPoints.get( label );
+		if( existing != null && existing.isSynchronized() == false )
 			throw new JRTIinternalError( "Synchronziation Point already exists: label="+label );
 
 		SyncPoint point = new SyncPoint( label, tag, federates, registrant );
@@ -118,6 +120,13 @@ public class SyncPointManager implements SaveRestoreTarget
 		SyncPoint point = syncPoints.get( label );
 		if( point == null )
 			throw new JSynchronizationLabelNotAnnounced( "Synchronization Point not announced: "+label );
+
+		// once the federation has synchronized on it, the point is over
+		if( point.isSynchronized() )
+			throw new JSynchronizationLabelNotAnnounced( "Federation already synchronized on point: "+label );
+
+		if( point.hasFederateAchieved(federateHandle) )
+			throw new JRTIinternalError( "Synchronization Point already achieved by the federate: "+label );
 		
 		// Record that the federate has achieved the point
 		point.federateAchieved( federateHandle );

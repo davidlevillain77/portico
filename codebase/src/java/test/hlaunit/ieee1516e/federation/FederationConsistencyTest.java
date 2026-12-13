@@ -59,17 +59,15 @@ public class FederationConsistencyTest extends Abstract1516eTest
 	{
 		super.beforeClass();
 		this.secondFederate = new TestFederate( "secondFederate", this );
-		this.secondFederate.quickConnect();
-		
 		this.thirdFederate = new TestFederate( "thirdFederate", this );
-		this.thirdFederate.quickConnect();
 	}
 
 	@BeforeMethod(alwaysRun=true)
 	public void beforeMethod()
 	{
-		// create a federation that we can test with //
-		//defaultFederate.quickCreate();
+		// the RTI is started before each test method, so the connections are per method too
+		this.secondFederate.quickConnect();
+		this.thirdFederate.quickConnect();
 	}
 	
 	@AfterMethod(alwaysRun=true)
@@ -79,13 +77,13 @@ public class FederationConsistencyTest extends Abstract1516eTest
 		secondFederate.quickResignTolerant();
 		thirdFederate.quickResignTolerant();
 		defaultFederate.quickDestroy();
+		secondFederate.quickDisconnect();
+		thirdFederate.quickDisconnect();
 	}
 
 	@AfterClass(alwaysRun=true)
 	public void afterClass()
 	{
-		secondFederate.quickDisconnect();
-		thirdFederate.quickDisconnect();
 		super.afterClass();
 	}
 

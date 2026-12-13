@@ -86,7 +86,7 @@ public class RegisterSyncPointHandler extends LRCMessageHandler
 		{
 			String reason = context.getErrorResponse().getError().getMessage();
 			logger.info( "FAILURE Register sync point [%s] failed: reason=%s", label, reason );
-			lrcQueue.offer( new RegisterSyncPointResult(false,reason) );
+			lrcQueue.offer( new RegisterSyncPointResult(label,reason) );
 			
 			// Mark the call as a success, even though it failed. We'll get the callback
 			// signalling the failure, but if we leave this as an error response then the

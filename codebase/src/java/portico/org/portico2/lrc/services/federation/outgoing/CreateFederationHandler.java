@@ -71,6 +71,18 @@ public class CreateFederationHandler extends LRCMessageHandler
 			modules.add( new FomModule(module) );
 		}
 		
+		// A federation created without any FOM module still needs the standard MIM: it
+		// provides the object and interaction roots and the predefined data types
+		if( foms.isEmpty() )
+		{
+			URL mim = getClass().getClassLoader().getResource( "etc/ieee1516e/HLAstandardMIM.xml" );
+			if( mim == null )
+				throw new JRTIinternalError( "Can't find the standard MIM (etc/ieee1516e/HLAstandardMIM.xml)" );
+
+			logger.debug( "No FOM module provided - using the standard MIM only" );
+			foms.add( FomParser.parse(mim) );
+		}
+
 		// -- NOT DONE ANY MORE --
 		// Used to be important, but we will manually insert the MOM with handles we can control
 		// check to make sure we have the standard MIM as well - if not, load it
