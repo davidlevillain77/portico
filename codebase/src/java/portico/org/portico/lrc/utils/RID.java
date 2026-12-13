@@ -76,21 +76,23 @@ public class RID
 			RID_LOADED = true;
 
 		// check the environment variable for the file (PORT-592)
-		String ridfile = System.getenv( "RTI_RID_FILE" );
+		String ridfile = org.portico2.common.PorticoConstants.getRidFileFromEnvironment();
 		if( ridfile != null )
 		{
 			// found an environment variable with the RID file, try to read it
 			File file = new File( ridfile );
 			if( file.exists() == false )
 			{
-				throw new JConfigurationException( "RID file specified in RTI_RID_FILE env.var "+
+				throw new JConfigurationException( "RID file specified in the "+
+				                                   org.portico2.common.PorticoConstants.getRidFileVariable()+" env.var "+
 				                                   "could not be located: "+file );
 			}
 			
 			if( file.canRead() == false )
 			{
 				throw new JConfigurationException( "RID file exists but cannot be read (set from"+
-				                                   "RTI_RID_FILE environment variable): " + file );
+				                                   " the "+org.portico2.common.PorticoConstants.getRidFileVariable()+
+				                                   " environment variable): " + file );
 			}
 			
 			RID_PROPERTIES = ResourceLocator.loadPropertiesFile( file.getAbsolutePath() );

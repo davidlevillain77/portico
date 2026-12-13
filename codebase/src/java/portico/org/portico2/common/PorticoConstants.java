@@ -25,6 +25,14 @@ public class PorticoConstants
 	/** The official name for the RTI, used in the RTIFactory */
 	public static final String RTI_NAME = "Portico";
 	
+	/** Environment variable naming the RID file to use; takes precedence over
+	    {@link #RID_FILE_ENV_LEGACY} */
+	public static final String RID_FILE_ENV = "HLAHUB_RID_FILE";
+
+	/** Environment variable traditionally naming the RID file. Other RTIs read it for
+	    their own configuration file, hence {@link #RID_FILE_ENV} */
+	public static final String RID_FILE_ENV_LEGACY = "RTI_RID_FILE";
+
 	/** The current version of the RTI */
 	public static final String RTI_VERSION = getRtiVersion();
 	
@@ -482,5 +490,26 @@ public class PorticoConstants
 	private static boolean logFederateHandles = false;
 	
 
+
+	/**
+	 * @return The name of the environment variable that says where the RID file is:
+	 *         <code>HLAHUB_RID_FILE</code> if it is set, otherwise <code>RTI_RID_FILE</code>
+	 */
+	public static String getRidFileVariable()
+	{
+		String value = System.getenv( RID_FILE_ENV );
+		return (value != null && value.trim().isEmpty() == false) ? RID_FILE_ENV
+		                                                          : RID_FILE_ENV_LEGACY;
+	}
+
+	/**
+	 * @return The location of the RID file given in the environment, from
+	 *         <code>HLAHUB_RID_FILE</code> or, when that is not set, from
+	 *         <code>RTI_RID_FILE</code>; <code>null</code> if neither is set
+	 */
+	public static String getRidFileFromEnvironment()
+	{
+		return System.getenv( getRidFileVariable() );
+	}
 }
 

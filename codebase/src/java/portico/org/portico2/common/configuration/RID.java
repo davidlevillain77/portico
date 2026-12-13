@@ -564,7 +564,8 @@ public class RID
 	 * 
 	 * <ol>
 	 *   <li>Explicitly defined on the {@link CommandLine}</li>
-	 *   <li>Value of <code>RTI_RID_FILE</code> environment variable</li>
+	 *   <li>Value of the <code>HLAHUB_RID_FILE</code> environment variable, or of
+	 *       <code>RTI_RID_FILE</code> when it is not set</li>
 	 *   <li>Default location <code>./RTI.rid</code></li>
 	 *   <li>No file is loaded. Defaults used.</li>
 	 * </ol>
@@ -586,7 +587,8 @@ public class RID
 	 * 
 	 * <ol>
 	 *   <li>Explicitly defined on the {@link CommandLine}</li>
-	 *   <li>Value of <code>RTI_RID_FILE</code> environment variable</li>
+	 *   <li>Value of the <code>HLAHUB_RID_FILE</code> environment variable, or of
+	 *       <code>RTI_RID_FILE</code> when it is not set</li>
 	 *   <li>Value of <code>./RTI.rid</code> (if file exists)</li>
 	 *   <li>Value of <code>${rti.home}/RTI.rid (if RTI home is specified on command line)</li>
 	 *   <li>Value of <code>$RTI_HOME/RTI.rid</code> (if RTI_HOME environment var is specified)</li>
@@ -613,14 +615,15 @@ public class RID
 		}
 		
 		//
-		// Priority 2: RTI_RID_FILE environment variable
+		// Priority 2: HLAHUB_RID_FILE environment variable, or RTI_RID_FILE when it is not set
 		//
-		ridpath = System.getenv( "RTI_RID_FILE" );
+		ridpath = org.portico2.common.PorticoConstants.getRidFileFromEnvironment();
 		if( ridpath != null )
 		{
 			File ridfile = new File( ridpath );
 			if( ridfile.exists() == false )
-				throw new JConfigurationException( "RID file does not exist: environment variable RTI_RID_FILE=%s", ridpath );
+				throw new JConfigurationException( "RID file does not exist: environment variable %s=%s",
+				                                   org.portico2.common.PorticoConstants.getRidFileVariable(), ridpath );
 			else
 				return new RID( ridfile, commandline );
 		}

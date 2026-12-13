@@ -287,7 +287,7 @@ public class PorticoConstants
 		// ==========================
 		// To conform with DMSO, RID file should be searched for at RTI_RID_FILE and then in the 
 		// current working directory
-		String rtiRidFileEnv = System.getenv( "RTI_RID_FILE" );
+		String rtiRidFileEnv = org.portico2.common.PorticoConstants.getRidFileFromEnvironment();
 		
 		// If RTI_RID_FILE was set
 		if ( rtiRidFileEnv != null )

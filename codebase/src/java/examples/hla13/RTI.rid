@@ -7,7 +7,8 @@
 # All options are formatted as name=value pairs, the '#' and '!' characters mark a line as a comment
 #
 # To make use of this file, put it in the directory that your federate is executed from, or set the
-# RTI_RID_FILE environment variable to point at wherever it is located.
+# HLAHUB_RID_FILE environment variable to point at wherever it is located (RTI_RID_FILE is
+# also read when HLAHUB_RID_FILE is not set, but other RTIs use that name for their own file).
 #
 
 # ===================================

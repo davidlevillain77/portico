@@ -233,7 +233,9 @@ P("<b>b) Dans le fichier</b> " + M("RTI.rid") + " lu par le fédéré, section "
 CODE('<lrc>\n  <network>\n    <connection name="lrc" transport="tcp-client" enabled="true">\n'
      '      <tcp-client address="192.168.1.10" port="52295"/>')
 P("Le fédéré utilise le premier fichier trouvé dans cet ordre : celui que désigne la variable "
-  "d'environnement " + M("RTI_RID_FILE") + ", puis " + M("RTI.rid") +
+  "d'environnement " + M("HLAHUB_RID_FILE") + " (ou, si elle n'est pas définie, " +
+  M("RTI_RID_FILE") + ", nom que d'autres RTI emploient pour leur propre fichier), puis " +
+  M("RTI.rid") +
   " dans son dossier de travail, puis " + M("%RTI_HOME%\\RTI.rid") +
   ". L'adresse donnée à " + M("connect()") + " l'emporte sur celle du fichier.")
 

@@ -2371,7 +2371,7 @@ public class ProxyRtiAmbassador
 	public static boolean parseCppRid()
 	{
 		// check for the presence of the environment variable
-		String ridfile = System.getenv( "RTI_RID_FILE" );
+		String ridfile = org.portico2.common.PorticoConstants.getRidFileFromEnvironment();
 		if( ridfile == null )
 			ridfile = "RTI.rid";
 		
