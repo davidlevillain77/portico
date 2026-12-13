@@ -245,6 +245,19 @@ public class SyncPointManager implements SaveRestoreTarget
 		this.syncPoints = (HashMap<String,SyncPoint>)input.readObject();
 	}
 
+	/** @return what a federation save has to keep of the synchronization points */
+	public synchronized Object saveState()
+	{
+		return this.syncPoints;
+	}
+
+	/** Put back what {@link #saveState()} returned */
+	@SuppressWarnings("unchecked")
+	public synchronized void restoreState( Object state )
+	{
+		this.syncPoints = (HashMap<String,SyncPoint>)state;
+	}
+
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------

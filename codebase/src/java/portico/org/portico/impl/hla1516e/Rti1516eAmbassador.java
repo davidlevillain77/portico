@@ -979,6 +979,30 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		}
 	}
 
+	/**
+	 * Send a federation save or restore request to the RTI.
+	 * 
+	 * @return what went wrong, or null if nothing did
+	 */
+	private Throwable saveRestore( String service, PorticoMessage request ) throws NotConnected
+	{
+		ResponseMessage response = processMessage( request );
+		helper.reportServiceInvocation( service, response );
+		return response.isError() ? ((ErrorResponse)response).getCause() : null;
+	}
+
+	/** Turn into an exception what none of the save and restore services treats on its own */
+	private void rethrowSaveRestore( String service, Throwable theException )
+		throws FederateNotExecutionMember, RTIinternalError
+	{
+		if( theException instanceof JFederateNotExecutionMember )
+			throw new FederateNotExecutionMember( theException );
+		else if( theException instanceof JRTIinternalError )
+			throw new RTIinternalError( theException );
+		else
+			logException( service, theException );
+	}
+
 	// 4.16
 	public void requestFederationSave( String label )
 		throws SaveInProgress,
@@ -987,7 +1011,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "requestFederationSave()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.REQUEST_SAVE, label );
+		Throwable theException = saveRestore( "requestFederationSave", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else
+			rethrowSaveRestore( "requestFederationSave", theException );
 	}
 
 	// 4.16
@@ -1001,7 +1036,21 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "requestFederationSave()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.REQUEST_SAVE, label );
+		request.setTime( DoubleTime.fromTime(theTime) );
+		Throwable theException = saveRestore( "requestFederationSave", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof JFederationTimeAlreadyPassed )
+			throw new LogicalTimeAlreadyPassed( theException );
+		else if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else
+			rethrowSaveRestore( "requestFederationSave", theException );
 	}
 
 	// 4.18
@@ -1012,7 +1061,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "federateSaveBegun()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.SAVE_BEGUN );
+		Throwable theException = saveRestore( "federateSaveBegun", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof org.portico.lrc.compat.JSaveNotInitiated )
+			throw new SaveNotInitiated( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else
+			rethrowSaveRestore( "federateSaveBegun", theException );
 	}
 
 	// 4.19
@@ -1023,7 +1083,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "federateSaveComplete()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.SAVE_COMPLETE );
+		Throwable theException = saveRestore( "federateSaveComplete", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof org.portico.lrc.compat.JFederateHasNotBegunSave )
+			throw new FederateHasNotBegunSave( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else
+			rethrowSaveRestore( "federateSaveComplete", theException );
 	}
 
 	// 4.19
@@ -1034,7 +1105,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "federateSaveNotComplete()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.SAVE_NOT_COMPLETE );
+		Throwable theException = saveRestore( "federateSaveNotComplete", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof org.portico.lrc.compat.JFederateHasNotBegunSave )
+			throw new FederateHasNotBegunSave( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else
+			rethrowSaveRestore( "federateSaveNotComplete", theException );
 	}
 
 	// 4.21
@@ -1044,7 +1126,16 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "abortFederationSave()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.ABORT_SAVE );
+		Throwable theException = saveRestore( "abortFederationSave", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof org.portico.lrc.compat.JSaveNotInProgress )
+			throw new SaveNotInProgress( theException );
+		else
+			rethrowSaveRestore( "abortFederationSave", theException );
 	}
 
 	// 4.22
@@ -1054,7 +1145,16 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "queryFederationSaveStatus()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.QUERY_SAVE );
+		Throwable theException = saveRestore( "queryFederationSaveStatus", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else
+			rethrowSaveRestore( "queryFederationSaveStatus", theException );
 	}
 
 	// 4.24
@@ -1065,7 +1165,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "requestFederationRestore()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.REQUEST_RESTORE, label );
+		Throwable theException = saveRestore( "requestFederationRestore", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else if( theException instanceof JRestoreInProgress )
+			throw new RestoreInProgress( theException );
+		else
+			rethrowSaveRestore( "requestFederationRestore", theException );
 	}
 
 	// 4.28
@@ -1076,7 +1187,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "federateRestoreComplete()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.RESTORE_COMPLETE );
+		Throwable theException = saveRestore( "federateRestoreComplete", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof org.portico.lrc.compat.JRestoreNotRequested )
+			throw new RestoreNotRequested( theException );
+		else if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else
+			rethrowSaveRestore( "federateRestoreComplete", theException );
 	}
 
 	// 4.28
@@ -1087,7 +1209,18 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "federateRestoreNotComplete()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.RESTORE_NOT_COMPLETE );
+		Throwable theException = saveRestore( "federateRestoreNotComplete", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof org.portico.lrc.compat.JRestoreNotRequested )
+			throw new RestoreNotRequested( theException );
+		else if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else
+			rethrowSaveRestore( "federateRestoreNotComplete", theException );
 	}
 
 	// 4.30
@@ -1097,7 +1230,16 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "abortFederationRestore()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.ABORT_RESTORE );
+		Throwable theException = saveRestore( "abortFederationRestore", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof org.portico.lrc.compat.JRestoreNotInProgress )
+			throw new RestoreNotInProgress( theException );
+		else
+			rethrowSaveRestore( "abortFederationRestore", theException );
 	}
 
 	// 4.31
@@ -1107,7 +1249,16 @@ public abstract class Rti1516eAmbassador implements RTIambassador
 		       NotConnected,
 		       RTIinternalError
 	{
-		featureNotSupported( "queryFederationRestoreStatus()" );
+		org.portico2.common.services.saverestore.msg.SaveRestoreRequest request =
+		    new org.portico2.common.services.saverestore.msg.SaveRestoreRequest( org.portico2.common.services.saverestore.msg.SaveRestoreRequest.Operation.QUERY_RESTORE );
+		Throwable theException = saveRestore( "queryFederationRestoreStatus", request );
+		if( theException == null )
+			return;
+
+		if( theException instanceof JSaveInProgress )
+			throw new SaveInProgress( theException );
+		else
+			rethrowSaveRestore( "queryFederationRestoreStatus", theException );
 	}
 
 	///////////////////////////////////////////////////////////////////////////////////////////
@@ -5215,18 +5366,11 @@ return "";
 	           RTIinternalError
 	{
 		helper.checkJoined();
-		return null;
-		
-//		int handle = HLA1516eHandle.validatedHandle( theHandle );
-//		OCInstance instance = helper.getState().getRepository().getInstance( handle );
-//		if( instance == null )
-//		{
-//			throw new RTIinternalError( "handle: " + handle );
-//		}
-//		else
-//		{
-//			return instance.getName();
-//		}
+		LOCInstance instance = helper.getState().getRepository().getObject( HLA1516eHandle.fromHandle(theHandle) );
+		if( instance == null )
+			throw new ObjectInstanceNotKnown( "handle: " + theHandle );
+
+		return instance.getName();
 	}
 
 	// 10.11

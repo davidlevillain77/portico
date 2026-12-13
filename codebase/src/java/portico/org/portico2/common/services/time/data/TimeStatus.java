@@ -318,6 +318,7 @@ public class TimeStatus implements Externalizable
 		this.lookahead = input.readDouble();
 		this.lbts = input.readDouble();
 		this.asynchronous = input.readBoolean();
+		this.nextMessage = input.readBoolean();
 	}
 	
 	public void writeExternal( ObjectOutput output ) throws IOException
@@ -330,6 +331,7 @@ public class TimeStatus implements Externalizable
 		output.writeDouble( this.lookahead );
 		output.writeDouble( this.lbts );
 		output.writeBoolean( this.asynchronous );
+		output.writeBoolean( this.nextMessage );
 	}
 
 	//----------------------------------------------------------

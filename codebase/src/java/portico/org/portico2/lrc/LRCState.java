@@ -83,6 +83,12 @@ public class LRCState
 	private boolean serviceReporting;
 	private boolean exceptionReporting;
 	private int serviceInvocationCounter;
+
+	// Federation save and restore //
+	private String saveInProgress;        // label of the save, null if there is none
+	private boolean saveBegun;            // has the federate said it has begun to save?
+	private String restoreInProgress;     // label of the restore, null if there is none
+	private boolean restoreInitiated;     // has the federate been told who it is to be?
 	
 	
 	//----------------------------------------------------------
@@ -111,6 +117,10 @@ public class LRCState
 		setFederateHandle( PorticoConstants.NULL_HANDLE );
 		this.federationName = null;
 		this.joined = false;
+		this.saveInProgress = null;
+		this.saveBegun = false;
+		this.restoreInProgress = null;
+		this.restoreInitiated = false;
 //		this.fom = null;
 //		this.momManager = new MomManager( this,
 //		                                  theLRC.getSpecHelper().getHlaVersion(),
@@ -274,11 +284,8 @@ public class LRCState
 	 */
 	public void checkSave() throws JSaveInProgress
 	{
-//		if( this.saveManager.isInProgress() )
-//		{
-//			throw new JSaveInProgress( "Active federation save: label="+
-//			                           saveManager.getActiveLabel() );
-//		}
+		if( this.saveInProgress != null )
+			throw new JSaveInProgress( "Active federation save: label="+saveInProgress );
 	}
 	
 	/**
@@ -287,11 +294,97 @@ public class LRCState
 	 */
 	public void checkRestore() throws JRestoreInProgress
 	{
-//		if( this.restoreManager.isInProgress() )
-//		{
-//			throw new JRestoreInProgress( "Active federation restore: label="+
-//			                              restoreManager.getActiveLabel() );
-//		}
+		if( this.restoreInProgress != null )
+			throw new JRestoreInProgress( "Active federation restore: label="+restoreInProgress );
+	}
+
+	/** The federate has been told to save (label), or the save is over (null) */
+	public void setSaveInProgress( String label )
+	{
+		this.saveInProgress = label;
+		this.saveBegun = false;
+	}
+
+	public boolean isSaveInProgress()
+	{
+		return this.saveInProgress != null;
+	}
+
+	public void setSaveBegun( boolean begun )
+	{
+		this.saveBegun = begun;
+	}
+
+	public boolean isSaveBegun()
+	{
+		return this.saveBegun;
+	}
+
+	/** The federation has begun to restore (label), or the restore is over (null) */
+	public void setRestoreInProgress( String label )
+	{
+		this.restoreInProgress = label;
+		this.restoreInitiated = false;
+	}
+
+	public boolean isRestoreInProgress()
+	{
+		return this.restoreInProgress != null;
+	}
+
+	public boolean isRestoreInitiated()
+	{
+		return this.restoreInitiated;
+	}
+
+	/**
+	 * @return what the LRC has to get back when the federation is restored to the save being
+	 *         made now: the objects it knows, its publications and subscriptions, its regions,
+	 *         where it is in time and the timestamped messages it holds. The RTI keeps it
+	 *         with the save.
+	 */
+	public byte[] saveState()
+	{
+		return org.portico2.common.services.saverestore.data.StateStream.write(
+		    regionStore.saveState(),
+		    repository.saveState(),
+		    interestManager.saveState(),
+		    timeStatus,
+		    messageQueue.saveState() );
+	}
+
+	/**
+	 * Put the LRC back where it was when {@link #saveState()} was called.
+	 * 
+	 * @param state          what saveState() returned
+	 * @param federateHandle the handle of the local federate from now on
+	 */
+	@SuppressWarnings("unchecked")
+	public void restoreState( byte[] state, int federateHandle )
+	{
+		this.restoreInitiated = true;
+		setFederateHandle( federateHandle );
+		if( state == null )
+			return;
+
+		Object[] saved = org.portico2.common.services.saverestore.data.StateStream.read( fom, state );
+		regionStore.restoreState( saved[0] );
+		repository.restoreState( (Object[])saved[1] );
+		interestManager.restoreState( (Object[])saved[2] );
+		
+		// everything else holds on to the time status object: fill it, don't replace it
+		TimeStatus then = (TimeStatus)saved[3];
+		timeStatus.constrained   = then.constrained;
+		timeStatus.regulating    = then.regulating;
+		timeStatus.advancing     = then.advancing;
+		timeStatus.currentTime   = then.currentTime;
+		timeStatus.requestedTime = then.requestedTime;
+		timeStatus.lookahead     = then.lookahead;
+		timeStatus.lbts          = then.lbts;
+		timeStatus.asynchronous  = then.asynchronous;
+		timeStatus.nextMessage   = then.nextMessage;
+		
+		messageQueue.restoreState( (java.util.List<org.portico.utils.messaging.PorticoMessage>)saved[4] );
 	}
 	
 	/**

@@ -1332,6 +1332,22 @@ public class InterestManager implements SaveRestoreTarget
 	/////////////////////////////////////////////////////////////////////////////////////////
 	////////////////////////////////// Save/Restore Methods /////////////////////////////////
 	/////////////////////////////////////////////////////////////////////////////////////////
+	/** @return what a federation save has to keep of the publications and subscriptions */
+	public Object[] saveState()
+	{
+		return new Object[]{ pObjects, sObjects, pInteractions, sInteractions };
+	}
+
+	/** Put back what {@link #saveState()} returned */
+	@SuppressWarnings("unchecked")
+	public void restoreState( Object[] state )
+	{
+		this.pObjects      = (Map<OCMetadata,OCInterest>)state[0];
+		this.sObjects      = (Map<OCMetadata,OCInterest>)state[1];
+		this.pInteractions = (Map<ICMetadata,ICInterest>)state[2];
+		this.sInteractions = (Map<ICMetadata,ICInterest>)state[3];
+	}
+
 	public void saveToStream( ObjectOutput output ) throws Exception
 	{
 		output.writeObject( pObjects );

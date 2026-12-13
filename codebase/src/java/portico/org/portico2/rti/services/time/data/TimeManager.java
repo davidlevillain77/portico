@@ -654,6 +654,23 @@ public class TimeManager implements SaveRestoreTarget
 		this.lbts = input.readDouble();
 	}
 
+	/** @return what a federation save has to keep of the time management state */
+	public Object[] saveState()
+	{
+		return new Object[]{ timeStatus, regulating, constrained, lbts, pendingTso };
+	}
+
+	/** Put back what {@link #saveState()} returned */
+	@SuppressWarnings("unchecked")
+	public void restoreState( Object[] state )
+	{
+		this.timeStatus  = (Map<Integer,TimeStatus>)state[0];
+		this.regulating  = (Set<Integer>)state[1];
+		this.constrained = (Set<Integer>)state[2];
+		this.lbts        = (Double)state[3];
+		this.pendingTso  = (Map<Integer,TreeSet<Double>>)state[4];
+	}
+
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------

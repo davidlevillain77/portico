@@ -655,6 +655,38 @@ public class LRCMessageQueue //implements SaveRestoreTarget
 		}
 	}
 
+	/**
+	 * @return the timestamped messages that are waiting for the federate to get to their time:
+	 *         what a federation save has to keep of the queue
+	 */
+	public ArrayList<PorticoMessage> saveState()
+	{
+		lock.lock();
+		try
+		{
+			return new ArrayList<PorticoMessage>( tsoQueue );
+		}
+		finally
+		{
+			lock.unlock();
+		}
+	}
+
+	/** Put back what {@link #saveState()} returned, in place of the timestamped messages held now */
+	public void restoreState( List<PorticoMessage> messages )
+	{
+		lock.lock();
+		try
+		{
+			tsoQueue.clear();
+			tsoQueue.addAll( messages );
+		}
+		finally
+		{
+			lock.unlock();
+		}
+	}
+
 	/////////////////////////////////////////////////////////////////////////////////////////
 	////////////////////////////////// Save/Restore Methods /////////////////////////////////
 	/////////////////////////////////////////////////////////////////////////////////////////

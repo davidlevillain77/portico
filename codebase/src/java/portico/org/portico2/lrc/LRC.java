@@ -445,6 +445,23 @@ public class LRC
 	 */
 	private void tickProcess( PorticoMessage message ) throws JRTIinternalError
 	{
+		// Everything the RTI sends for a federation carries the handle of that federation,
+		// and a federate handle only means something within one federation. Something that
+		// was on its way to a federation we have left since, or that is for another
+		// federation of the same RTI, is not for us even if the federate handle matches.
+		int forFederation = message.getTargetFederation();
+		if( state.isJoined() &&
+		    forFederation != PorticoConstants.NULL_HANDLE &&
+		    forFederation != state.getFederationHandle() )
+		{
+			if( logger.isDebugEnabled() )
+			{
+				logger.debug( "Dropped message ["+message.getType()+"] for federation ["+forFederation+
+				              "]: we are in federation ["+state.getFederationHandle()+"]" );
+			}
+			return;
+		}
+
 		// pass the message to the callback sink //
 		try
 		{

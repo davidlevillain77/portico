@@ -109,6 +109,7 @@ public class ResignFederationHandler extends RTIMessageHandler
 		// The federate may have been the one holding others back
 		safely( "reassess sync points", () -> releaseSyncPoints(federateHandle) );
 		safely( "reassess time advances", () -> releaseTimeAdvances() );
+		safely( "reassess save and restore", () -> federation.getSaveRestoreService().federateResigned(federateHandle) );
 	}
 
 	private void validateResignAction( JResignAction action, Federate federate ) throws JException

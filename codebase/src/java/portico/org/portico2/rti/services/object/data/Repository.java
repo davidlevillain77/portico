@@ -232,6 +232,46 @@ public class Repository
 		this.objectsByName.put( instance.getName(), instance );
 	}
 
+	///////////////////////////////////////////////////////////////////////////////////////
+	///  Save and Restore  ////////////////////////////////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * @return what a federation save has to keep of this repository. The objects of the
+	 *         management object model are left out: they describe the federation as it is.
+	 */
+	public synchronized Object[] saveState()
+	{
+		java.util.ArrayList<ROCInstance> objects = new java.util.ArrayList<>();
+		for( ROCInstance instance : objectsByHandle.values() )
+		{
+			if( org.portico2.common.services.saverestore.data.StateStream.isMom(instance.getRegisteredType()) == false )
+				objects.add( instance );
+		}
+		
+		return new Object[]{ objects, new java.util.HashMap<>(reservedNames), nextObjectHandle.get() };
+	}
+
+	/**
+	 * Put back what {@link #saveState()} returned, in place of the objects that exist now.
+	 */
+	@SuppressWarnings("unchecked")
+	public synchronized void restoreState( Object[] state )
+	{
+		for( ROCInstance instance : new java.util.ArrayList<>(objectsByHandle.values()) )
+		{
+			if( org.portico2.common.services.saverestore.data.StateStream.isMom(instance.getRegisteredType()) == false )
+				deleteObject( instance.getHandle() );
+		}
+		
+		for( ROCInstance instance : (java.util.List<ROCInstance>)state[0] )
+			storeObject( instance );
+
+		this.reservedNames.clear();
+		this.reservedNames.putAll( (Map<String,Integer>)state[1] );
+		// never hand out again a handle that has been used since the save
+		this.nextObjectHandle.set( Math.max(nextObjectHandle.get(),(Integer)state[2]) );
+	}
+
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------

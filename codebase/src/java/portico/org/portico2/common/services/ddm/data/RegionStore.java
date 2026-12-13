@@ -203,6 +203,19 @@ public class RegionStore implements SaveRestoreTarget
 		this.regions = (Map<Integer,RegionInstance>)input.readObject();
 	}
 
+	/** @return what a federation save has to keep of the regions */
+	public Object saveState()
+	{
+		return this.regions;
+	}
+
+	/** Put back what {@link #saveState()} returned */
+	@SuppressWarnings("unchecked")
+	public void restoreState( Object state )
+	{
+		this.regions = (Map<Integer,RegionInstance>)state;
+	}
+
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------

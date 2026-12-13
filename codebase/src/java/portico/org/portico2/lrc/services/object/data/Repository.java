@@ -231,6 +231,47 @@ public class Repository
 	}
 
 	
+	///////////////////////////////////////////////////////////////////////////////////////
+	///  Save and Restore  ////////////////////////////////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * @return what a federation save has to keep of this repository. The objects of the
+	 *         management object model are left out: they describe the federation as it is.
+	 */
+	public Object[] saveState()
+	{
+		return new Object[]{ withoutMom(discovered,false), withoutMom(undiscovered,false) };
+	}
+
+	/**
+	 * Put back what {@link #saveState()} returned, in place of the objects known now.
+	 */
+	@SuppressWarnings("unchecked")
+	public void restoreState( Object[] state )
+	{
+		Map<Integer,LOCInstance> newDiscovered = withoutMom( discovered, true );
+		newDiscovered.putAll( (Map<Integer,LOCInstance>)state[0] );
+		Map<Integer,LOCInstance> newUndiscovered = withoutMom( undiscovered, true );
+		newUndiscovered.putAll( (Map<Integer,LOCInstance>)state[1] );
+		this.discovered = newDiscovered;
+		this.undiscovered = newUndiscovered;
+	}
+
+	/** @return the management objects of the map, or everything but them */
+	private Map<Integer,LOCInstance> withoutMom( Map<Integer,LOCInstance> all, boolean momOnly )
+	{
+		Map<Integer,LOCInstance> result = new HashMap<>();
+		for( Map.Entry<Integer,LOCInstance> entry : all.entrySet() )
+		{
+			boolean mom = org.portico2.common.services.saverestore.data.StateStream.isMom(
+			                  entry.getValue().getRegisteredType() );
+			if( mom == momOnly )
+				result.put( entry.getKey(), entry.getValue() );
+		}
+		
+		return result;
+	}
+
 	//----------------------------------------------------------
 	//                     STATIC METHODS
 	//----------------------------------------------------------

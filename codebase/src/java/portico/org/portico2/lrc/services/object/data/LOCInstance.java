@@ -45,8 +45,10 @@ import org.portico2.common.PorticoConstants;
  * federate. Given this, we must now split the humble "OCInstance" into one representation for
  * the LRC (the LOCInstance) and one for the RTI (the ROCInstance).
  */
-public class LOCInstance
+public class LOCInstance implements java.io.Serializable
 {
+	private static final long serialVersionUID = 98121116105109L;
+
 	//----------------------------------------------------------
 	//                    STATIC VARIABLES
 	//----------------------------------------------------------

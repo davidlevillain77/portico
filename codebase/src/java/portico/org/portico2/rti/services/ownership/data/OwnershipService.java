@@ -609,6 +609,23 @@ public class OwnershipService
 	}
 
 	///////////////////////////////////////////////////////////////////////////////////////
+	///  Save and Restore  ////////////////////////////////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////////////////////
+	/** @return what a federation save has to keep of the transfers in flight */
+	public Object saveState()
+	{
+		return this.pending;
+	}
+
+	/** Put back what {@link #saveState()} returned */
+	@SuppressWarnings("unchecked")
+	public void restoreState( Object state )
+	{
+		this.pending.clear();
+		this.pending.putAll( (Map<Integer,Map<Integer,Pending>>)state );
+	}
+
+	///////////////////////////////////////////////////////////////////////////////////////
 	///  Checks and Helpers  //////////////////////////////////////////////////////////////
 	///////////////////////////////////////////////////////////////////////////////////////
 	private ROCInstance getObject( int object ) throws JObjectNotKnown
@@ -719,8 +736,9 @@ public class OwnershipService
 	///  Private Types  ///////////////////////////////////////////////////////////////////
 	///////////////////////////////////////////////////////////////////////////////////////
 	/** What is in flight for one attribute of one object */
-	private static class Pending
+	private static class Pending implements java.io.Serializable
 	{
+		private static final long serialVersionUID = 1L;
 		/** The owner has offered the attribute (negotiated divestiture) */
 		boolean divesting = false;
 		byte[] divestTag = NO_TAG;
@@ -731,8 +749,9 @@ public class OwnershipService
 	}
 
 	/** A federate's request for an attribute */
-	private static class Request
+	private static class Request implements java.io.Serializable
 	{
+		private static final long serialVersionUID = 1L;
 		final byte[] tag;
 		final boolean ifAvailable;
 		Request( byte[] tag, boolean ifAvailable )

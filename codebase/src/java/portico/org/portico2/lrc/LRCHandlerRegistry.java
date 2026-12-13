@@ -63,6 +63,9 @@ import org.portico2.lrc.services.object.outgoing.ReserveObjectNameHandler;
 import org.portico2.lrc.services.object.outgoing.SendInteractionHandler;
 import org.portico2.lrc.services.object.outgoing.UpdateAttributesHandler;
 import org.portico2.lrc.services.ownership.incoming.OwnershipNoticeHandler;
+import org.portico2.lrc.services.saverestore.incoming.SaveRestoreNoticeHandler;
+import org.portico2.lrc.services.saverestore.outgoing.SaveRestoreRequestHandler;
+import org.portico.impl.hla1516e.handlers2.SaveRestoreCallbackHandler;
 import org.portico2.lrc.services.ownership.outgoing.AcquireOwnershipHandler;
 import org.portico2.lrc.services.ownership.outgoing.OwnershipRequestHandler;
 import org.portico2.lrc.services.pubsub.outgoing.PublishInteractionClassHandler;
@@ -185,6 +188,9 @@ public class LRCHandlerRegistry
 		out.register( MessageType.CancelDivest,           ownershipRequest );
 		out.register( MessageType.CancelAcquire,          ownershipRequest );
 		out.register( MessageType.QueryOwnership,         ownershipRequest );
+
+		// Federation Save and Restore
+		out.register( MessageType.SaveRequest,            new SaveRestoreRequestHandler() );
 		
 		// Configure all the registered handlers
 		out.configure( settings );
@@ -240,6 +246,10 @@ public class LRCHandlerRegistry
 		in.register( MessageType.CancelConfirmation,      new AcquisitionCancelledCallbackHandler() );
 		in.register( MessageType.QueryOwnershipResponse,  new OwnershipNoticeHandler() );
 		in.register( MessageType.QueryOwnershipResponse,  new OwnershipQueryCallbackHandler() );
+
+		// Federation Save and Restore
+		in.register( MessageType.SaveInitiate,            new SaveRestoreNoticeHandler() );
+		in.register( MessageType.SaveInitiate,            new SaveRestoreCallbackHandler() );
 		
 		// MOM
 		in.register( MessageType.SetServiceReporting,     new SetServiceReportingHandler() );

@@ -106,6 +106,7 @@ public class Federation
 	// Ownership settings //
 	private OwnershipManager ownershipManager;
 	private OwnershipService ownershipService;
+	private org.portico2.rti.services.saverestore.data.SaveRestoreService saveRestoreService;
 	
 	// MOM settings
 	private MomManager momManager;
@@ -182,6 +183,7 @@ public class Federation
 		// Ownership settings //
 		this.ownershipManager = new OwnershipManager();
 		this.ownershipService = new OwnershipService( this );
+		this.saveRestoreService = new org.portico2.rti.services.saverestore.data.SaveRestoreService( this );
 		
 		// MOM settings //
 		this.momManager = new MomManager( this );
@@ -240,6 +242,11 @@ public class Federation
 	public OwnershipService getOwnershipService()
 	{
 		return this.ownershipService;
+	}
+
+	public org.portico2.rti.services.saverestore.data.SaveRestoreService getSaveRestoreService()
+	{
+		return this.saveRestoreService;
 	}
 
 	public OwnershipManager getOwnershipManager()
@@ -367,6 +374,30 @@ public class Federation
 			federateConnections.remove( connection );
 	}
 
+	/**
+	 * Give the joined federates other handles, all at once. A federation restore does this
+	 * so that each federate is known again under the handle it had when the save was made.
+	 * 
+	 * @param handles the new handle of each federate, by its current handle
+	 */
+	public void renumberFederates( Map<Integer,Integer> handles )
+	{
+		Map<Integer,Federate> renumbered = new HashMap<>();
+		for( Federate federate : federates.values() )
+		{
+			Integer handle = handles.get( federate.getFederateHandle() );
+			if( handle != null )
+				federate.setFederateHandle( handle );
+			renumbered.put( federate.getFederateHandle(), federate );
+			// never hand out again a handle that is in use
+			if( federateHandleCounter.get() < federate.getFederateHandle() )
+				federateHandleCounter.set( federate.getFederateHandle() );
+		}
+		
+		this.federates.clear();
+		this.federates.putAll( renumbered );
+	}
+
 	public Set<Federate> getFederates()
 	{
 		return new HashSet<>( this.federates.values() );
@@ -483,6 +514,9 @@ public class Federation
 	{
 		for( Map.Entry<Integer,Double> grant : timeManager.grantPossibleAdvances().entrySet() )
 			sendTimeAdvanceGrant( grant.getKey(), grant.getValue(), false );
+		
+		// a save may have been waiting for the federation to get to its time
+		saveRestoreService.timeAdvanced();
 	}
 
 	/**

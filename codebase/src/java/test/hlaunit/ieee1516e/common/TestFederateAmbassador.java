@@ -157,6 +157,7 @@ public class TestFederateAmbassador extends NullFederateAmbassador
 	protected void reinitialize()
 	{
 		synchronized( ownershipEvents ) { ownershipEvents.clear(); }
+		synchronized( saveRestoreEvents ) { saveRestoreEvents.clear(); }
 		this.announced = new HashMap<String,byte[]>();
 		this.synched = new HashSet<String>();
 		this.syncSucceeded = "";
@@ -1426,7 +1427,8 @@ public class TestFederateAmbassador extends NullFederateAmbassador
 		{
 			int handle = TypeFactory.getAttributeHandle( attHandle );
 			byte[] value = theAttributes.get( attHandle );
-			instance.attributes.put( handle, value );
+			if( instance != null ) // a restored federate gets updates of objects it discovered in another life
+				instance.attributes.put( handle, value );
 		}
 		
 		// mark the instance as recently updated //
@@ -1453,7 +1455,8 @@ public class TestFederateAmbassador extends NullFederateAmbassador
 		{
 			int handle = TypeFactory.getAttributeHandle( attHandle );
 			byte[] value = theAttributes.get( attHandle );
-			instance.attributes.put( handle, value );
+			if( instance != null ) // a restored federate gets updates of objects it discovered in another life
+				instance.attributes.put( handle, value );
 		}
 		
 		// mark the instance as recently updated //
@@ -1542,6 +1545,189 @@ public class TestFederateAmbassador extends NullFederateAmbassador
 	///  Ownership Management  ////////////////////////////////////////////////////////////
 	///////////////////////////////////////////////////////////////////////////////////////
 	/** One ownership callback: what it was, the object, the attributes and the tag or owner */
+	///////////////////////////////////////////////////////////////////////////////////////
+	///  Federation save and restore  /////////////////////////////////////////////////////
+	///////////////////////////////////////////////////////////////////////////////////////
+	/** A federation save or restore callback, as received */
+	public static class SaveRestoreEvent
+	{
+		public final String type;
+		public String label;
+		public Double time;
+		public Object reason;                 // SaveFailureReason or RestoreFailureReason
+		public String federateName;
+		public int federateHandle = -1;
+		public java.util.Map<Integer,Object> status; // SaveStatus or RestoreStatus by federate
+		SaveRestoreEvent( String type )
+		{
+			this.type = type;
+		}
+		
+		public String toString()
+		{
+			return type+"(label="+label+")";
+		}
+	}
+
+	public static final String INITIATE_SAVE     = "initiateFederateSave";
+	public static final String SAVED             = "federationSaved";
+	public static final String NOT_SAVED         = "federationNotSaved";
+	public static final String SAVE_STATUS       = "federationSaveStatusResponse";
+	public static final String RESTORE_ACCEPTED  = "requestFederationRestoreSucceeded";
+	public static final String RESTORE_REFUSED   = "requestFederationRestoreFailed";
+	public static final String RESTORE_BEGUN     = "federationRestoreBegun";
+	public static final String INITIATE_RESTORE  = "initiateFederateRestore";
+	public static final String RESTORED          = "federationRestored";
+	public static final String NOT_RESTORED      = "federationNotRestored";
+	public static final String RESTORE_STATUS    = "federationRestoreStatusResponse";
+
+	private final java.util.List<SaveRestoreEvent> saveRestoreEvents = new java.util.ArrayList<>();
+
+	private SaveRestoreEvent saveRestore( String type )
+	{
+		SaveRestoreEvent event = new SaveRestoreEvent( type );
+		synchronized( saveRestoreEvents )
+		{
+			saveRestoreEvents.add( event );
+		}
+		notifyEventListeners();
+		return event;
+	}
+
+	private SaveRestoreEvent takeSaveRestoreEvent( String type )
+	{
+		synchronized( saveRestoreEvents )
+		{
+			for( SaveRestoreEvent event : saveRestoreEvents )
+			{
+				if( event.type.equals(type) )
+				{
+					saveRestoreEvents.remove( event );
+					return event;
+				}
+			}
+		}
+		
+		return null;
+	}
+
+	/**
+	 * Wait for a save or restore callback of the given type. The event is consumed. Fails with
+	 * a timeout if it doesn't turn up.
+	 */
+	public SaveRestoreEvent waitForSaveRestore( String type )
+	{
+		long finishTime = getTimeout();
+		while( true )
+		{
+			SaveRestoreEvent event = takeSaveRestoreEvent( type );
+			if( event != null )
+				return event;
+			
+			if( finishTime < System.currentTimeMillis() )
+				throw new TimeoutException( "Timeout waiting for "+type+", received: "+saveRestoreEvents );
+			
+			waitForEvent();
+		}
+	}
+
+	/** Make sure NO save or restore callback of the given type arrives. */
+	public void waitForSaveRestoreTimeout( String type )
+	{
+		long finishTime = System.currentTimeMillis() + 300;
+		while( finishTime > System.currentTimeMillis() )
+		{
+			SaveRestoreEvent event = takeSaveRestoreEvent( type );
+			if( event != null )
+				org.testng.Assert.fail( "Received "+event+" but was expecting none" );
+			
+			waitForEvent();
+		}
+	}
+
+	@Override
+	public void initiateFederateSave( String label )
+	{
+		saveRestore( INITIATE_SAVE ).label = label;
+	}
+
+	@Override
+	public void initiateFederateSave( String label, LogicalTime time )
+	{
+		SaveRestoreEvent event = saveRestore( INITIATE_SAVE );
+		event.label = label;
+		event.time = TypeFactory.fromTime( time );
+	}
+
+	@Override
+	public void federationSaved()
+	{
+		saveRestore( SAVED );
+	}
+
+	@Override
+	public void federationNotSaved( hla.rti1516e.SaveFailureReason reason )
+	{
+		saveRestore( NOT_SAVED ).reason = reason;
+	}
+
+	@Override
+	public void federationSaveStatusResponse( hla.rti1516e.FederateHandleSaveStatusPair[] response )
+	{
+		SaveRestoreEvent event = saveRestore( SAVE_STATUS );
+		event.status = new java.util.HashMap<>();
+		for( hla.rti1516e.FederateHandleSaveStatusPair pair : response )
+			event.status.put( TypeFactory.getFederateHandle(pair.handle), pair.status );
+	}
+
+	@Override
+	public void requestFederationRestoreSucceeded( String label )
+	{
+		saveRestore( RESTORE_ACCEPTED ).label = label;
+	}
+
+	@Override
+	public void requestFederationRestoreFailed( String label )
+	{
+		saveRestore( RESTORE_REFUSED ).label = label;
+	}
+
+	@Override
+	public void federationRestoreBegun()
+	{
+		saveRestore( RESTORE_BEGUN );
+	}
+
+	@Override
+	public void initiateFederateRestore( String label, String federateName, hla.rti1516e.FederateHandle handle )
+	{
+		SaveRestoreEvent event = saveRestore( INITIATE_RESTORE );
+		event.label = label;
+		event.federateName = federateName;
+		event.federateHandle = TypeFactory.getFederateHandle( handle );
+	}
+
+	@Override
+	public void federationRestored()
+	{
+		saveRestore( RESTORED );
+	}
+
+	@Override
+	public void federationNotRestored( hla.rti1516e.RestoreFailureReason reason )
+	{
+		saveRestore( NOT_RESTORED ).reason = reason;
+	}
+
+	@Override
+	public void federationRestoreStatusResponse( hla.rti1516e.FederateRestoreStatus[] response )
+	{
+		SaveRestoreEvent event = saveRestore( RESTORE_STATUS );
+		event.status = new java.util.HashMap<>();
+		for( hla.rti1516e.FederateRestoreStatus status : response )
+			event.status.put( TypeFactory.getFederateHandle(status.postRestoreHandle), status.status );
+	}
+
 	public static class OwnershipEvent
 	{
 		public final String type;
