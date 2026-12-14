@@ -286,7 +286,7 @@ public class RID
 	 * one of:
 	 * <ul>
 	 *   <li><code>crcAddress=host[:port]</code> - connect over TCP to the RTI on that host</li>
-	 *   <li><code>crcHost=host</code>, <code>crcPort=port</code> - same, given separately</li>
+	 *   <li><code>crcHost=host[:port]</code>, <code>crcPort=port</code> - same, given separately</li>
 	 *   <li><code>tcp://host[:port]</code> - same again, as a URL</li>
 	 *   <li><code>connection=tcp|jvm|multicast</code> (or <code>jvm://</code>,
 	 *       <code>multicast://</code>) - pick the transport, with its default settings</li>
@@ -351,8 +351,12 @@ public class RID
 				}
 				else if( key.equalsIgnoreCase("crcHost") )
 				{
+					// some federates (VBS4, for one) put the port here too: crcHost=host:port
 					tcp = true;
-					host = value;
+					String[] hostport = splitHostPort( value );
+					host = hostport[0];
+					if( hostport[1] != null )
+						port = parsePort( hostport[1] );
 				}
 				else if( key.equalsIgnoreCase("crcPort") || key.equalsIgnoreCase("rti.port") )
 				{
