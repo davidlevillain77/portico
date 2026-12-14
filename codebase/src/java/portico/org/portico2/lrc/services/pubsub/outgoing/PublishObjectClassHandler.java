@@ -17,6 +17,7 @@ package org.portico2.lrc.services.pubsub.outgoing;
 import java.util.Map;
 import java.util.Set;
 
+import org.portico.lrc.compat.JObjectClassNotPublished;
 import org.portico.lrc.compat.JConfigurationException;
 import org.portico.lrc.compat.JException;
 import org.portico2.common.messaging.MessageContext;
@@ -76,7 +77,18 @@ public class PublishObjectClassHandler extends LRCMessageHandler
 			logger.debug( "NOTICE  Publish with 0 attributes. Send as implicit unpublish request." );
 			UnpublishObjectClass unpublish = fill( new UnpublishObjectClass(classHandle) );
 			context.setRequest( unpublish );
-			lrc.getOutgoingSink().process( context );
+			try
+			{
+				lrc.getOutgoingSink().process( context );
+			}
+			catch( JObjectClassNotPublished notPublished )
+			{
+				// Publishing nothing in a class we don't publish changes nothing: it is not
+				// an error. Federates do this (VBS4 for one) when they have no attribute to
+				// publish in a class of their FOM.
+				logger.debug( "NOTICE  Class was not published. Nothing to do." );
+				context.success();
+			}
 			return;
 		}
 		

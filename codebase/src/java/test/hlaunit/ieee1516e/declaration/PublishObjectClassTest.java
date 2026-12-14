@@ -239,6 +239,29 @@ public class PublishObjectClassTest extends Abstract1516eTest
 		defaultFederate.quickRegisterFail( aHandle );
 	}
 
+	//////////////////////////////////////////////////////////////////
+	// TEST: (valid) testOCPublishWithEmptyHandleSetNotPublished() //
+	//////////////////////////////////////////////////////////////////
+	/**
+	 * Publishing no attribute in a class that isn't published changes nothing and must not fail.
+	 */
+	@Test
+	public void testOCPublishWithEmptyHandleSetNotPublished()
+	{
+		try
+		{
+			defaultFederate.rtiamb.publishObjectClassAttributes( getObjectClassHandle(aHandle),
+			                                                     newAttributeSet() );
+		}
+		catch( Exception e )
+		{
+			unexpectedException( "publishing empty attribute set in an unpublished class", e );
+		}
+
+		// still not published
+		defaultFederate.quickRegisterFail( aHandle );
+	}
+
 	////////////////////////////////////////////////////////
 	// TEST: (valid) testOCPublishAddsPrivilegeToDelete() //
 	////////////////////////////////////////////////////////
