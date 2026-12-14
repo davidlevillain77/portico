@@ -65,8 +65,7 @@
 			       classpathref="@{classpath}"
 			       debug="true"
 			       debuglevel="lines,vars,source"
-			       source="${java.compiler.source}"
-			       target="${java.compiler.target}"
+			       release="${java.compiler.target}"
 			       includeAntRuntime="false">
 				<body/>
 				<compilerarg value="-proc:full"/>
