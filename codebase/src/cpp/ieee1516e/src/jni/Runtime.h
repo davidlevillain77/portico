@@ -57,6 +57,7 @@ class Runtime
 		// JNI-related stuff
 		JavaVM *jvm;
 		bool attachedToExisting;
+		jobject classLoader; // only used when the JVM classpath doesn't hold portico.jar
 		
 		// RTI-instance tracking
 		int idCounter; // to uniquely name each RTI
@@ -87,8 +88,30 @@ class Runtime
 		void 	 setSystemProperty( const char* key, const char* value );
 		void 	 setSystemProperty( const char *keyAndValue );
 
+		/**
+		 * Find one of the RTI's own Java classes (name given with slashes). The JVM
+		 * classpath is tried first. When the class isn't there, which happens when the
+		 * host application had already started a JVM of its own before loading us,
+		 * RTI_HOME/lib/portico.jar is loaded through a class loader of our own.
+		 * Returns NULL (with no pending Java exception) if the class can't be found;
+		 * `reason` then holds the Java-side cause.
+		 */
+		jclass findRtiClass( JNIEnv *jnienv, const char *name, string *reason = NULL );
+
+		/**
+		 * While the RTI's Java side initializes, make our own class loader (if there
+		 * is one) the context class loader of the calling thread, so that libraries
+		 * that look classes up that way find ours rather than the host application's.
+		 * Returns the previous loader, to be handed back to restoreContextClassLoader().
+		 */
+		jobject swapContextClassLoader( JNIEnv *jnienv );
+		void    restoreContextClassLoader( JNIEnv *jnienv, jobject previous );
+
 	private:
 		void initializeJVM() throw( RTIinternalError );
+		void publishLibraryPath();
+		jobject createClassLoader( JNIEnv *jnienv, string *reason );
+		string describeAndClearException( JNIEnv *jnienv );
 		void cacheGlobalHandles() throw( RTIinternalError );
 		JNIEnv * attachToJVM() throw( RTIinternalError );
 		void detachFromJVM(); /* should not be called currently */

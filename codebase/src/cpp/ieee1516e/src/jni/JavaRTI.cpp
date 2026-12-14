@@ -265,7 +265,7 @@ void JavaRTI::initialize() throw( RTIinternalError )
 	// Get active environment
 	JNIEnv* jnienv = getJniEnvironment();
 
-	this->jproxyClass = jnienv->FindClass( "org/portico/impl/cpp1516e/ProxyRtiAmbassador" );
+	this->jproxyClass = jniRuntime->findRtiClass( jnienv, "org/portico/impl/cpp1516e/ProxyRtiAmbassador" );
 	if( jproxyClass != NULL )
 	{
 		// mark the object as a global reference so that the GC doesn't suck it up on us
@@ -290,7 +290,9 @@ void JavaRTI::initialize() throw( RTIinternalError )
 
 	// create the instance of the ambassador //
 	logger->debug( "Creating new instance of ProxyRtiAmbassador" );
+	jobject previousLoader = jniRuntime->swapContextClassLoader( jnienv );
 	jobject localReference = jnienv->NewObject( jproxyClass, constructor, this->id );
+	jniRuntime->restoreContextClassLoader( jnienv, previousLoader );
 
 	// check for an exception
 	// we have to use the plain old JNI method of exception detection as to work, the

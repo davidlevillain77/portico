@@ -51,7 +51,25 @@ public class NativeLibraryLoader
 	{
 		boolean windows = System.getProperty("os.name").contains("indows");
 		this.logger = LogManager.getFormatterLogger( "portico.lrc.cpp1516e" );
-		
+
+		// The C++ library tells us where it was loaded from. Bind to that very file:
+		// it is the copy already in the process, and it works even when the JVM was
+		// started by a host application whose java.library.path knows nothing of us.
+		String own = System.getProperty( "portico.cpp1516e.library" );
+		if( own != null && own.isEmpty() == false )
+		{
+			try
+			{
+				System.load( own );
+				logger.debug( "SUCCESS (loadback) Loaded C++ library "+own );
+				return;
+			}
+			catch( Throwable e )
+			{
+				logger.debug( "Could not load C++ library "+own+": "+e );
+			}
+		}
+
 		if( windows )
 			loadWindowsLibraries();
 		else

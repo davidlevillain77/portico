@@ -16,6 +16,9 @@
 #include "jni/JniUtils.h"
 #include "utils/StringUtils.h"
 #include <fstream>
+#ifndef OS_WINDOWS
+#include <dlfcn.h>
+#endif
 
 PORTICO1516E_NS_START
 
@@ -47,11 +50,13 @@ Runtime::Runtime() throw( RTIinternalError )
 	// initialize the JNI pieces
 	this->jvm = NULL;
 	this->attachedToExisting = false;
+	this->classLoader = NULL;
 	this->idCounter = 0;
 	this->activeRtis = new std::map<int,JavaRTI*>();
 
 	// fire up the JVM and process the RID file
 	this->initializeJVM();
+	this->publishLibraryPath();
 	this->cacheGlobalHandles();
 	this->processRid();
 }
@@ -252,6 +257,263 @@ void Runtime::initializeJVM() throw( RTIinternalError )
 	}
 
 	logger->info( "New JVM has been created" );
+}
+
+/*
+ * Tell the Java side where this very library lives, so that it binds its native
+ * callbacks to the copy that is already loaded in the process rather than searching
+ * java.library.path, which we don't control when the JVM was started by someone else.
+ */
+void Runtime::publishLibraryPath()
+{
+	JNIEnv* jnienv = attachToJVM();
+	jstring path = NULL;
+
+#ifdef OS_WINDOWS
+	HMODULE module = NULL;
+	if( GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+	                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+	                        (LPCWSTR)&Runtime::instance, &module ) && module != NULL )
+	{
+		wchar_t buffer[4096];
+		DWORD length = GetModuleFileNameW( module, buffer, 4096 );
+		if( length > 0 && length < 4096 )
+			path = jnienv->NewString( (const jchar*)buffer, (jsize)length );
+	}
+#else
+	Dl_info info;
+	if( dladdr((void*)&Runtime::instance,&info) != 0 && info.dli_fname != NULL )
+		path = jnienv->NewStringUTF( info.dli_fname );
+#endif
+
+	if( path == NULL )
+	{
+		logger->debug( "Could not determine the path of the C++ library" );
+		return;
+	}
+
+	logger->debug( "C++ library path: %s", JniUtils::toString(jnienv,path).c_str() );
+	jclass clazz = jnienv->FindClass( "java/lang/System" );
+	jmethodID method = jnienv->GetStaticMethodID( clazz, "setProperty",
+	                       "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
+	jnienv->CallStaticObjectMethod( clazz, method,
+	                                jnienv->NewStringUTF("portico.cpp1516e.library"), path );
+	if( jnienv->ExceptionCheck() )
+		jnienv->ExceptionClear();
+}
+
+/*
+ * Returns the text of the pending Java exception (empty if there is none) and clears it.
+ */
+string Runtime::describeAndClearException( JNIEnv *jnienv )
+{
+	jthrowable error = jnienv->ExceptionOccurred();
+	if( error == NULL )
+		return "";
+
+	jnienv->ExceptionClear();
+	string text;
+	jclass objectClass = jnienv->FindClass( "java/lang/Object" );
+	jmethodID toString = objectClass == NULL ? NULL :
+		jnienv->GetMethodID( objectClass, "toString", "()Ljava/lang/String;" );
+	if( toString != NULL )
+	{
+		jstring value = (jstring)jnienv->CallObjectMethod( error, toString );
+		if( jnienv->ExceptionCheck() == JNI_FALSE && value != NULL )
+			text = JniUtils::toString( jnienv, value );
+	}
+
+	if( jnienv->ExceptionCheck() )
+		jnienv->ExceptionClear();
+	return text.empty() ? string("unknown Java error") : text;
+}
+
+/*
+ * Create a class loader on RTI_HOME/lib/portico.jar. Its parent is the platform class
+ * loader, not the application one: the classes of the host application (which may well
+ * ship another RTI's copy of the HLA API, or another version of a library we use) must
+ * not get mixed up with ours.
+ */
+jobject Runtime::createClassLoader( JNIEnv *jnienv, string *reason )
+{
+	// 1. the jar path, as a java.lang.String
+	jstring jarPath = NULL;
+#ifdef OS_WINDOWS
+	const wchar_t *rtihome = _wgetenv( L"RTI_HOME" );
+	if( rtihome != NULL )
+	{
+		wstring jar = wstring(rtihome) + L"\\lib\\portico.jar";
+		jarPath = jnienv->NewString( (const jchar*)jar.c_str(), (jsize)jar.length() );
+	}
+#else
+	const char *rtihome = getenv( "RTI_HOME" );
+	if( rtihome != NULL )
+		jarPath = jnienv->NewStringUTF( (string(rtihome)+"/lib/portico.jar").c_str() );
+#endif
+	if( jarPath == NULL )
+	{
+		*reason = "RTI_HOME is not set";
+		return NULL;
+	}
+
+	// 2. new File(jarPath).toURI().toURL()
+	jclass fileClass = jnienv->FindClass( "java/io/File" );
+	jclass uriClass = jnienv->FindClass( "java/net/URI" );
+	jclass urlClass = jnienv->FindClass( "java/net/URL" );
+	jclass loaderClass = jnienv->FindClass( "java/net/URLClassLoader" );
+	jclass baseLoaderClass = jnienv->FindClass( "java/lang/ClassLoader" );
+	if( !fileClass || !uriClass || !urlClass || !loaderClass || !baseLoaderClass )
+	{
+		*reason = describeAndClearException( jnienv );
+		return NULL;
+	}
+
+	jmethodID fileInit = jnienv->GetMethodID( fileClass, "<init>", "(Ljava/lang/String;)V" );
+	jmethodID isFile = jnienv->GetMethodID( fileClass, "isFile", "()Z" );
+	jmethodID toUri = jnienv->GetMethodID( fileClass, "toURI", "()Ljava/net/URI;" );
+	jmethodID toUrl = jnienv->GetMethodID( uriClass, "toURL", "()Ljava/net/URL;" );
+	jmethodID loaderInit = jnienv->GetMethodID( loaderClass, "<init>",
+	                                            "([Ljava/net/URL;Ljava/lang/ClassLoader;)V" );
+	if( !fileInit || !isFile || !toUri || !toUrl || !loaderInit )
+	{
+		*reason = describeAndClearException( jnienv );
+		return NULL;
+	}
+
+	jobject file = jnienv->NewObject( fileClass, fileInit, jarPath );
+	if( file == NULL || jnienv->CallBooleanMethod(file,isFile) == JNI_FALSE )
+	{
+		describeAndClearException( jnienv );
+		*reason = "no file " + JniUtils::toString( jnienv, jarPath );
+		return NULL;
+	}
+
+	jobject uri = jnienv->CallObjectMethod( file, toUri );
+	jobject url = uri == NULL ? NULL : jnienv->CallObjectMethod( uri, toUrl );
+	jobjectArray urls = url == NULL ? NULL : jnienv->NewObjectArray( 1, urlClass, url );
+	if( urls == NULL )
+	{
+		*reason = describeAndClearException( jnienv );
+		return NULL;
+	}
+
+	// 3. the parent: the platform class loader (Java 9+), or the bootstrap one before that
+	jobject parent = NULL;
+	jmethodID getPlatform = jnienv->GetStaticMethodID( baseLoaderClass, "getPlatformClassLoader",
+	                                                   "()Ljava/lang/ClassLoader;" );
+	if( getPlatform == NULL )
+		jnienv->ExceptionClear();
+	else
+		parent = jnienv->CallStaticObjectMethod( baseLoaderClass, getPlatform );
+	if( jnienv->ExceptionCheck() )
+		jnienv->ExceptionClear();
+
+	// 4. the loader itself
+	jobject loader = jnienv->NewObject( loaderClass, loaderInit, urls, parent );
+	if( loader == NULL || jnienv->ExceptionCheck() )
+	{
+		*reason = describeAndClearException( jnienv );
+		return NULL;
+	}
+
+	logger->info( "Loading the RTI's Java classes from %s through our own class loader",
+	              JniUtils::toString(jnienv,jarPath).c_str() );
+	return jnienv->NewGlobalRef( loader );
+}
+
+jclass Runtime::findRtiClass( JNIEnv *jnienv, const char *name, string *reason )
+{
+	string ignored;
+	if( reason == NULL )
+		reason = &ignored;
+
+	// 1. once we have had to create our own class loader, everything comes from it
+	if( this->classLoader == NULL )
+	{
+		jclass found = jnienv->FindClass( name );
+		if( found != NULL )
+			return found;
+
+		// 2. not on the JVM classpath: load portico.jar ourselves
+		string classpathReason = describeAndClearException( jnienv );
+		logger->debug( "Class %s is not on the JVM classpath (%s)", name, classpathReason.c_str() );
+		this->classLoader = createClassLoader( jnienv, reason );
+		if( this->classLoader == NULL )
+			return NULL;
+	}
+
+	string dotted( name );
+	for( size_t i = 0; i < dotted.length(); i++ )
+	{
+		if( dotted[i] == '/' )
+			dotted[i] = '.';
+	}
+
+	jclass classClass = jnienv->FindClass( "java/lang/Class" );
+	jmethodID forName = classClass == NULL ? NULL :
+		jnienv->GetStaticMethodID( classClass, "forName",
+		    "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;" );
+	if( forName == NULL )
+	{
+		*reason = describeAndClearException( jnienv );
+		return NULL;
+	}
+
+	jobject previousLoader = swapContextClassLoader( jnienv );
+	jclass found = (jclass)jnienv->CallStaticObjectMethod( classClass, forName,
+	                                                       jnienv->NewStringUTF(dotted.c_str()),
+	                                                       JNI_TRUE, this->classLoader );
+	if( jnienv->ExceptionCheck() )
+	{
+		*reason = describeAndClearException( jnienv );
+		found = NULL;
+	}
+	restoreContextClassLoader( jnienv, previousLoader );
+	return found;
+}
+
+jobject Runtime::swapContextClassLoader( JNIEnv *jnienv )
+{
+	if( this->classLoader == NULL )
+		return NULL;
+
+	jclass threadClass = jnienv->FindClass( "java/lang/Thread" );
+	jmethodID current = jnienv->GetStaticMethodID( threadClass, "currentThread",
+	                                               "()Ljava/lang/Thread;" );
+	jmethodID getLoader = jnienv->GetMethodID( threadClass, "getContextClassLoader",
+	                                           "()Ljava/lang/ClassLoader;" );
+	jmethodID setLoader = jnienv->GetMethodID( threadClass, "setContextClassLoader",
+	                                           "(Ljava/lang/ClassLoader;)V" );
+	jobject thread = jnienv->CallStaticObjectMethod( threadClass, current );
+	jobject previous = jnienv->CallObjectMethod( thread, getLoader );
+	jnienv->CallVoidMethod( thread, setLoader, this->classLoader );
+	if( jnienv->ExceptionCheck() )
+		jnienv->ExceptionClear();
+	return previous;
+}
+
+void Runtime::restoreContextClassLoader( JNIEnv *jnienv, jobject previous )
+{
+	if( this->classLoader == NULL )
+		return;
+
+	// a pending exception belongs to our caller: keep it across the calls below
+	jthrowable pending = jnienv->ExceptionOccurred();
+	if( pending != NULL )
+		jnienv->ExceptionClear();
+
+	jclass threadClass = jnienv->FindClass( "java/lang/Thread" );
+	jmethodID current = jnienv->GetStaticMethodID( threadClass, "currentThread",
+	                                               "()Ljava/lang/Thread;" );
+	jmethodID setLoader = jnienv->GetMethodID( threadClass, "setContextClassLoader",
+	                                           "(Ljava/lang/ClassLoader;)V" );
+	jobject thread = jnienv->CallStaticObjectMethod( threadClass, current );
+	jnienv->CallVoidMethod( thread, setLoader, previous );
+	if( jnienv->ExceptionCheck() )
+		jnienv->ExceptionClear();
+
+	if( pending != NULL )
+		jnienv->Throw( pending );
 }
 
 /**
@@ -593,33 +855,17 @@ void Runtime::processRid() throw( RTIinternalError )
 	// use Java to load the RID file //
 	///////////////////////////////////
 	// Find the proxy ambassador class 
-	jclass proxyClass = jnienv->FindClass( "org/portico/impl/cpp1516e/ProxyRtiAmbassador" );
+	string reason;
+	jclass proxyClass = findRtiClass( jnienv, "org/portico/impl/cpp1516e/ProxyRtiAmbassador", &reason );
 	if( proxyClass == NULL )
 	{
-		// Say why: the three usual causes are a JVM that some other component of the
-		// process had already started (its classpath can't be changed any more), an
-		// RTI_HOME that does not hold lib\portico.jar, and a JVM too old for the jar.
-		string reason;
-		jthrowable error = jnienv->ExceptionOccurred();
-		jnienv->ExceptionClear();
+		// Say why: the usual causes are an RTI_HOME that does not hold lib\portico.jar
+		// and a JVM (ours, or one the host application had already started) that is
+		// too old for the jar.
 		jclass systemClass = jnienv->FindClass( "java/lang/System" );
 		jmethodID getProperty = systemClass == NULL ? NULL :
 			jnienv->GetStaticMethodID( systemClass, "getProperty",
 			                           "(Ljava/lang/String;)Ljava/lang/String;" );
-		if( error != NULL )
-		{
-			jclass objectClass = jnienv->FindClass( "java/lang/Object" );
-			jmethodID toString = objectClass == NULL ? NULL :
-				jnienv->GetMethodID( objectClass, "toString", "()Ljava/lang/String;" );
-			if( toString != NULL )
-			{
-				jstring text = (jstring)jnienv->CallObjectMethod( error, toString );
-				if( jnienv->ExceptionCheck() )
-					jnienv->ExceptionClear();
-				else if( text != NULL )
-					reason = JniUtils::toString( jnienv, text );
-			}
-		}
 
 		string javaVersion, javaClasspath;
 		if( getProperty != NULL )
@@ -649,8 +895,8 @@ void Runtime::processRid() throw( RTIinternalError )
 		   << " [RTI_HOME=" << home << "]"
 		   << " [" << jar << (pathExists(jar) ? " exists" : " NOT FOUND") << "]"
 		   << " [JVM " << javaVersion
-		   << (this->attachedToExisting ? ", started by another component of this process:"
-		                                  " its classpath cannot be extended" : ", started by the RTI")
+		   << (this->attachedToExisting ? ", started by another component of this process"
+		                                : ", started by the RTI")
 		   << "]"
 		   << " [java.class.path=" << javaClasspath << "]";
 		string message = ss.str();
@@ -667,7 +913,9 @@ void Runtime::processRid() throw( RTIinternalError )
 	}
 
 	// call the method
+	jobject previousLoader = swapContextClassLoader( jnienv );
 	jnienv->CallStaticBooleanMethod( proxyClass, loaderMethod );
+	restoreContextClassLoader( jnienv, previousLoader );
 
 	//////////////////////////////////////////////////////////////////
 	// check the environment for the variables we are interested in //
