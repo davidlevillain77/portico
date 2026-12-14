@@ -14,6 +14,7 @@
  */
 package org.portico2.rti.cli;
 
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -63,12 +64,20 @@ public class EnvironmentVariables
 	
 	private String getRtiHome()
 	{
-		return container.getRti().getRid().getRtiHome().getAbsolutePath();
+		// not set when the RTI was started without an RTI home (no --rtihome argument
+		// and no <rtihome> in the RID file): fall back on the environment variable
+		File home = container.getRti().getRid().getRtiHome();
+		if( home != null )
+			return home.getAbsolutePath();
+
+		String environment = System.getenv( "RTI_HOME" );
+		return environment == null ? "" : environment;
 	}
 	
 	private String getRidFile()
 	{
-		return container.getRti().getRid().getRidFile().getAbsolutePath();
+		File rid = container.getRti().getRid().getRidFile();
+		return rid == null ? "" : rid.getAbsolutePath();
 	}
 	
 	/**
@@ -84,7 +93,11 @@ public class EnvironmentVariables
 		for( Entry<String,Supplier<String>> entry : this.suppliers.entrySet() )
 		{
 			String query = "$" + entry.getKey();
-			newCommandline = newCommandline.replace( query, entry.getValue().get() );
+			if( newCommandline.contains(query) == false )
+				continue;
+
+			String value = entry.getValue().get();
+			newCommandline = newCommandline.replace( query, value == null ? "" : value );
 		}
 		
 		return newCommandline;
