@@ -14,6 +14,7 @@
  */
 #include "jni/Runtime.h"
 #include "jni/JniUtils.h"
+#include "utils/StringUtils.h"
 #include <fstream>
 
 PORTICO1516E_NS_START
@@ -595,8 +596,66 @@ void Runtime::processRid() throw( RTIinternalError )
 	jclass proxyClass = jnienv->FindClass( "org/portico/impl/cpp1516e/ProxyRtiAmbassador" );
 	if( proxyClass == NULL )
 	{
-		logger->fatal( "Can't locate the org.portico.impl.cpp13.ProxyRtiAmbassador class" );
-		throw RTIinternalError(L"Can't locate org.portico.impl.cpp1516e.ProxyRtiAmbassador class");
+		// Say why: the three usual causes are a JVM that some other component of the
+		// process had already started (its classpath can't be changed any more), an
+		// RTI_HOME that does not hold lib\portico.jar, and a JVM too old for the jar.
+		string reason;
+		jthrowable error = jnienv->ExceptionOccurred();
+		jnienv->ExceptionClear();
+		jclass systemClass = jnienv->FindClass( "java/lang/System" );
+		jmethodID getProperty = systemClass == NULL ? NULL :
+			jnienv->GetStaticMethodID( systemClass, "getProperty",
+			                           "(Ljava/lang/String;)Ljava/lang/String;" );
+		if( error != NULL )
+		{
+			jclass objectClass = jnienv->FindClass( "java/lang/Object" );
+			jmethodID toString = objectClass == NULL ? NULL :
+				jnienv->GetMethodID( objectClass, "toString", "()Ljava/lang/String;" );
+			if( toString != NULL )
+			{
+				jstring text = (jstring)jnienv->CallObjectMethod( error, toString );
+				if( jnienv->ExceptionCheck() )
+					jnienv->ExceptionClear();
+				else if( text != NULL )
+					reason = JniUtils::toString( jnienv, text );
+			}
+		}
+
+		string javaVersion, javaClasspath;
+		if( getProperty != NULL )
+		{
+			jstring value = (jstring)jnienv->CallStaticObjectMethod( systemClass, getProperty,
+			                                 jnienv->NewStringUTF("java.version") );
+			if( value != NULL )
+				javaVersion = JniUtils::toString( jnienv, value );
+			value = (jstring)jnienv->CallStaticObjectMethod( systemClass, getProperty,
+			                         jnienv->NewStringUTF("java.class.path") );
+			if( value != NULL )
+				javaClasspath = JniUtils::toString( jnienv, value );
+			if( jnienv->ExceptionCheck() )
+				jnienv->ExceptionClear();
+		}
+
+		const char *rtihome = getenv( "RTI_HOME" );
+		string home = rtihome ? string(rtihome) : string("(not set)");
+#ifdef OS_WINDOWS
+		string jar = home + "\\lib\\portico.jar";
+#else
+		string jar = home + "/lib/portico.jar";
+#endif
+		stringstream ss;
+		ss << "Can't locate org.portico.impl.cpp1516e.ProxyRtiAmbassador class"
+		   << " [cause: " << (reason.empty() ? "unknown" : reason) << "]"
+		   << " [RTI_HOME=" << home << "]"
+		   << " [" << jar << (pathExists(jar) ? " exists" : " NOT FOUND") << "]"
+		   << " [JVM " << javaVersion
+		   << (this->attachedToExisting ? ", started by another component of this process:"
+		                                  " its classpath cannot be extended" : ", started by the RTI")
+		   << "]"
+		   << " [java.class.path=" << javaClasspath << "]";
+		string message = ss.str();
+		logger->fatal( "%s", message.c_str() );
+		throw RTIinternalError( StringUtils::toWideString(message) );
 	}
 
 	// find the parseCppRid method
